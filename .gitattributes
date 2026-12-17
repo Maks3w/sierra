@@ -1,0 +1,2 @@
+src/lib/dgt/fixtures/etraffic/*.b64 -text
+src/lib/dgt/fixtures/etraffic/*.json -text

@@ -5,15 +5,15 @@ const nextConfig: NextConfig = {
     remotePatterns: [
       {
         protocol: 'https',
-        hostname: 'infocar.dgt.es',
+        hostname: 'etraffic.dgt.es',
         port: '',
-        pathname: '/etraffic/data/camaras/**',
+        pathname: '/camarasEtraffic/**',
       },
       {
         protocol: 'https',
-        hostname: 'infocar.dgt.es',
+        hostname: 'etraffic.dgt.es',
         port: '',
-        pathname: '/etraffic/img/**',
+        pathname: '/estaticosEtraffic/Iconografia/**',
       },
       {
         protocol: 'https',
