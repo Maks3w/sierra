@@ -31,7 +31,7 @@ export async function GET(request: NextRequest) {
   return new NextResponse(res.data, {
     status: res.status,
     headers: {
-      'Content-Type': res.headers['content-type'] || 'image/jpeg',
+      'Content-Type': String(res.headers['content-type'] || 'image/jpeg'),
     },
   });
 }

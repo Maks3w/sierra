@@ -1,4 +1,4 @@
-min_version = '2025.12.12'
+min_version = '2026.12.10'
 
 [settings]
 # Enable experimental features like lockfiles and paranoid
