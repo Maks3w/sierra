@@ -1,25 +1,31 @@
 .panel {
     display: flex;
-    flex-direction: row;
-    flex-wrap: wrap;
+    flex-direction: column;
     gap: 10px;
 }
 .fondo_cms {
     background-color: black;
-    padding: 6px;
+    background-size: contain;
+    background-position: center;
+    background-repeat: no-repeat;
     display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 100px;
+    padding: 6px;
     border-radius: 5px;
-    cursor: default;
 }
-
 .cmsText {
     font: 11px Arial, Helvetica, sans-serif;
     color: yellow;
-    width: 150px;
+    flex: 1;
     text-align: center;
+    white-space: pre-line;
 }
-
-.mensajePMV {
-    padding: 0;
-    margin: 3px 0 0;
+.pictogram {
+    display: flex;
+    width: 50px;
+    min-height: 42px;
+    align-items: center;
+    justify-content: center;
 }

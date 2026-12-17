@@ -1,0 +1,61 @@
+{
+  "campanyas": [
+    {
+      "id": "Incendios",
+      "icono": "Incendios.png",
+      "mostrarBoton": false,
+      "filtrosSubcausa": [
+        "Incendio"
+      ],
+      "filtrosSubtipoVialidad": null,
+      "titulos": {
+        "EU": "Suteak",
+        "GL": "Incendios",
+        "EN": "Fires",
+        "VA": "Incendis",
+        "FR": "Incendies",
+        "ES": "Incendios",
+        "CA": "Incendis"
+      }
+    },
+    {
+      "id": "Inundaciones",
+      "icono": "Inundaciones.png",
+      "mostrarBoton": false,
+      "filtrosSubcausa": [
+        "Inundación"
+      ],
+      "filtrosSubtipoVialidad": [
+        "Carretera cortada",
+        "Sentido cortado"
+      ],
+      "titulos": {
+        "EU": "Uholde",
+        "GL": "Inundacións",
+        "EN": "Floods",
+        "VA": "Inundacions",
+        "FR": "Inondations",
+        "ES": "Inundaciones",
+        "CA": "Inundacions"
+      }
+    },
+    {
+      "id": "Nevadas",
+      "icono": "Nevadas.png",
+      "mostrarBoton": true,
+      "filtrosSubcausa": [
+        "Nevada"
+      ],
+      "filtrosSubtipoVialidad": null,
+      "titulos": {
+        "EU": "Neguko bide-egoera",
+        "GL": "Vialidade invernal",
+        "EN": "Winter road conditions",
+        "VA": "Vialitat d'hivern",
+        "FR": "Conditions de circulation hivernales",
+        "ES": "Vialidad invernal",
+        "CA": "Vialitat d'hivern"
+      }
+    }
+  ]
+}

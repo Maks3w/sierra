@@ -1,137 +1,179 @@
-import { render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {render, screen} from '@testing-library/react';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
 import PmvPage from './page';
 
-const { getElementosMock } = vi.hoisted(() => ({
-  getElementosMock: vi.fn(),
+const {
+  getCamarasMock,
+  getFilteredDataMock,
+  getPMVDatosMock,
+  getPMVsMock,
+} = vi.hoisted(() => ({
+  getCamarasMock: vi.fn(),
+  getFilteredDataMock: vi.fn(),
+  getPMVDatosMock: vi.fn(),
+  getPMVsMock: vi.fn(),
 }));
 
-vi.mock('@/lib/dgt/infocarApi', () => ({
-  getElementos: getElementosMock,
-}));
-
-vi.mock('next/image', () => ({
-  default: ({ src, alt, width, height }: {
-    src: string;
-    alt: string;
-    width: number;
-    height: number;
-  }) => <img src={src} alt={alt} width={width} height={height} />,
-}));
+vi.mock(import('@/lib/dgt/etrafficApi'), async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    getCamaras: getCamarasMock,
+    getFilteredData: getFilteredDataMock,
+    getPMVDatos: getPMVDatosMock,
+    getPMVs: getPMVsMock,
+  };
+});
 
 vi.mock('@/components/dgt/DgtPmv', () => ({
-  default: ({ panelId }: { panelId: string }) => (
-    <div data-testid="dgt-pmv">{panelId}</div>
-  ),
-}));
-
-vi.mock('@/components/dgt/SensorMeteorologicoComponent', () => ({
-  SensorMeteorologicoComponent: ({ codEle }: { codEle: string }) => (
-    <div data-testid="weather-sensor">{codEle}</div>
+  default: ({panel}: {panel?: {idPMV: string | number}}) => (
+    <div data-testid="dgt-pmv">{panel?.idPMV ?? 'no-data'}</div>
   ),
 }));
 
 vi.mock('@/components/WebcamImage', () => ({
-  default: ({ webcam }: { webcam: { name: string; url: string } }) => (
+  default: ({webcam}: {webcam: {name: string; url: string}}) => (
     <div data-testid="webcam">{webcam.name}|{webcam.url}</div>
   ),
 }));
 
 vi.mock('@/components/Section', () => ({
-  default: ({ children }: { children: React.ReactNode }) => (
-    <section>{children}</section>
-  ),
+  default: ({children}: {children: React.ReactNode}) => <section>{children}</section>,
 }));
 
 describe('PmvPage', () => {
   beforeEach(() => {
-    getElementosMock.mockReset();
-  });
-
-  it('loads elements with the roads search bounds', async () => {
-    getElementosMock.mockResolvedValue([]);
-
-    const element = await PmvPage();
-    render(element);
-
-    expect(getElementosMock).toHaveBeenCalledWith({
-      latNS: 40.9,
-      longNS: -3.7,
-      latSW: 40.7,
-      longSW: -4.1,
+    getCamarasMock.mockReset().mockResolvedValue({
+      camaras: [],
+      urlBase: 'https://etraffic.dgt.es/camarasEtraffic/',
     });
+    getFilteredDataMock.mockReset().mockResolvedValue([]);
+    getPMVDatosMock.mockReset().mockResolvedValue({pmvDatos: [], urlBase: ''});
+    getPMVsMock.mockReset().mockResolvedValue([]);
   });
 
-  it('renders incidents and panel components for supported roads', async () => {
-    getElementosMock.mockResolvedValue([
+  it('loads records from all current frontend cache APIs', async () => {
+    const element = await PmvPage();
+    render(element);
+
+    expect(getCamarasMock).toHaveBeenCalledWith();
+    expect(getFilteredDataMock).toHaveBeenCalledWith();
+    expect(getPMVDatosMock).toHaveBeenCalledWith();
+    expect(getPMVsMock).toHaveBeenCalledWith();
+  });
+
+  it('renders local incidents, PMVs, and cameras from current API data', async () => {
+    getFilteredDataMock.mockResolvedValue([
       {
-        tipo: 'Incidencia',
-        codEle: 'incident-1',
-        alias: 'Roadwork',
+        id: 'incident-1',
+        situationId: 'situation-1',
         carretera: 'M-601',
-        icono: 'obras.gif',
-        suceso: 'Road works',
-        descripcion: '<strong>Lane closed</strong>',
+        causa: 'Obras',
+        subcausa: 'Obra',
+        subtipoVialidad: 'Carril cortado',
+        fechaInicio: '2026-12-17T08:00:00',
+        pkIni: 20.1,
+        pkFin: 20.3,
+        provinciaIni: 'Madrid',
+        municipioIni: 'Cercedilla',
+        geometria: '{"type":"LineString","coordinates":[[-3.95,40.8],[-3.9,40.81]]}',
       },
       {
-        tipo: 'Panel_CMS',
-        codEle: 'panel-1',
-        alias: 'Navacerrada panel',
+        id: 'excluded-incident',
+        situationId: 'situation-2',
+        carretera: 'N-999',
+        causa: 'Obras',
+        subcausa: 'Obra',
+        subtipoVialidad: 'Carril cortado',
+        fechaInicio: '2026-12-17T08:00:00',
+        pkIni: 20,
+        pkFin: null,
+        provinciaIni: 'Madrid',
+        municipioIni: 'Cercedilla',
+        geometria: '{"type":"LineString","coordinates":[[-3.95,40.8],[-3.9,40.81]]}',
+      },
+      {
+        id: 'outside-incident',
+        situationId: 'situation-outside',
+        carretera: 'M-601',
+        causa: 'Meteorológicos',
+        subcausa: 'Nevada',
+        subtipoVialidad: 'Carretera cortada',
+        fechaInicio: '2026-12-17T08:00:00',
+        pkIni: 30,
+        pkFin: 31,
+        provinciaIni: 'Madrid',
+        municipioIni: 'Cercedilla',
+        geometria: '{"type":"LineString","coordinates":[[-3.95,41.1],[-3.9,41.11]]}',
+      },
+    ]);
+    getCamarasMock.mockResolvedValue({
+      camaras: [
+        {
+          idCamara: 'camera-1',
+          carretera: 'M-607',
+          pk: 18.5,
+          coordX: -3.9,
+          coordY: 40.8,
+          sentido: '-',
+        },
+        {
+          idCamara: 'camera-2',
+          carretera: 'N-999',
+          pk: 1,
+          coordX: -3.7,
+          coordY: 40.5,
+          sentido: '-',
+        },
+        {
+          idCamara: 'camera-outside',
+          carretera: 'M-607',
+          pk: 30,
+          coordX: -3.9,
+          coordY: 41.1,
+          sentido: '-',
+        },
+      ],
+      urlBase: 'https://etraffic.dgt.es/camarasEtraffic/',
+    });
+    getPMVsMock.mockResolvedValue([
+      {
+        idPMV: 'panel-1',
         carretera: 'CL-601',
+        pk: 24,
+        coordX: -3.9,
+        coordY: 40.7,
+        sentido: '-',
       },
       {
-        tipo: 'Incidencia',
-        codEle: 'excluded-incident',
-        alias: 'Excluded',
-        carretera: 'N-999',
-        descripcion: 'Should not appear',
+        idPMV: 'panel-outside',
+        carretera: 'M-601',
+        pk: 30,
+        coordX: -3.9,
+        coordY: 41.1,
+        sentido: '-',
       },
     ]);
+    getPMVDatosMock.mockResolvedValue({
+      pmvDatos: [
+        {idPMV: 123, fechahora: '2026-12-17T09:00:00Z', alternancias: []},
+        {idPMV: 'panel-1', fechahora: '2026-12-17T09:00:00Z', alternancias: []},
+      ],
+      urlBase: 'https://etraffic.dgt.es/estaticosEtraffic/Iconografia/pictogramas',
+    });
 
-    const element = await PmvPage();
-    render(element);
+    render(await PmvPage());
 
-    expect(screen.getByText('Lane closed').tagName).toBe('STRONG');
-    expect(screen.getByAltText('Road works').getAttribute('src')).toBe(
-      'https://infocar.dgt.es/etraffic/img/iconosIncitar/obras.gif',
-    );
-    expect(screen.getByText('Incidencia - Roadwork')).toBeTruthy();
-    expect(screen.getByText('Panel_CMS - Navacerrada panel')).toBeTruthy();
+    expect(screen.getByText('Obras - M-601')).toBeTruthy();
+    expect(screen.getByText('Carril cortado')).toBeTruthy();
+    expect(screen.queryByText('N-999')).toBeNull();
+    expect(screen.queryByText('Meteorológicos - M-601')).toBeNull();
+    expect(screen.queryByText('PMV - M-601 PK 30')).toBeNull();
+    expect(screen.queryByText(/M-607 PK 30/)).toBeNull();
+    expect(screen.getByText('PMV - CL-601 PK 24')).toBeTruthy();
     expect(screen.getByTestId('dgt-pmv').textContent).toBe('panel-1');
-    expect(screen.queryByText('Excluded')).toBeNull();
-  });
-
-  it('renders sensors and webcams from matching road elements', async () => {
-    getElementosMock.mockResolvedValue([
-      {
-        tipo: 'SensorMeteorologico',
-        codEle: 'sensor-1',
-        alias: 'Weather station',
-        carretera: 'A-6',
-      },
-      {
-        tipo: 'Camara',
-        codEle: 'camera-1',
-        alias: 'M-607 camera',
-        carretera: 'M-607',
-      },
-      {
-        tipo: 'Camara',
-        codEle: 'camera-2',
-        alias: 'Other road camera',
-        carretera: 'N-999',
-      },
-    ]);
-
-    const element = await PmvPage();
-    render(element);
-
-    expect(screen.getByText('SensorMeteorologico - Weather station')).toBeTruthy();
-    expect(screen.getByTestId('weather-sensor').textContent).toBe('sensor-1');
-    expect(screen.getByText('Camara - M-607 camera')).toBeTruthy();
     expect(screen.getByTestId('webcam').textContent).toBe(
-      'M-607 camera|https://infocar.dgt.es/etraffic/data/camaras/camera-1.jpg',
+      'M-607|https://etraffic.dgt.es/camarasEtraffic/camera-1.jpg',
     );
-    expect(screen.queryByText('Camara - Other road camera')).toBeNull();
   });
 });

@@ -10,7 +10,7 @@ const places: Place[] = [
         providerImage: 'SG-615 PK 6.7 D',
         refreshInterval: 5,
         delayTime: 10,
-        url: 'https://infocar.dgt.es/etraffic/data/camaras/161042.jpg',
+        url: 'https://etraffic.dgt.es/camarasEtraffic/161042.jpg',
       },
       {
         name: 'Parada de autobús',
@@ -81,7 +81,7 @@ const places: Place[] = [
         providerImage: 'CL-601 PK 24 C',
         refreshInterval: 5,
         delayTime: 10,
-        url: 'https://infocar.dgt.es/etraffic/data/camaras/163996.jpg',
+        url: 'https://etraffic.dgt.es/camarasEtraffic/163996.jpg',
       },
       {
         name: 'Pista El Telégrafo',
@@ -110,7 +110,7 @@ const places: Place[] = [
         providerImage: 'M-601 PK 18.5 D',
         refreshInterval: 5,
         delayTime: 10,
-        url: 'https://infocar.dgt.es/etraffic/data/camaras/161041.jpg',
+        url: 'https://etraffic.dgt.es/camarasEtraffic/161041.jpg',
       },
       {
         name: 'El Ventorillo',
@@ -118,7 +118,7 @@ const places: Place[] = [
         providerImage: 'M-601 PK 15.6 D',
         refreshInterval: 5,
         delayTime: 10,
-        url: 'https://infocar.dgt.es/etraffic/data/camaras/161040.jpg',
+        url: 'https://etraffic.dgt.es/camarasEtraffic/161040.jpg',
       },
       {
         name: 'La Fonda Real',
@@ -126,7 +126,7 @@ const places: Place[] = [
         providerImage: 'M-601 PK 12.7 C',
         refreshInterval: 5,
         delayTime: 10,
-        url: 'https://infocar.dgt.es/etraffic/data/camaras/168411.jpg',
+        url: 'https://etraffic.dgt.es/camarasEtraffic/168411.jpg',
       },
       {
         name: 'Cruce M-601, M-607, M-614',
@@ -134,7 +134,7 @@ const places: Place[] = [
         providerImage: 'M-601 PK 12.5 C',
         refreshInterval: 5,
         delayTime: 10,
-        url: 'https://infocar.dgt.es/etraffic/data/camaras/163994.jpg',
+        url: 'https://etraffic.dgt.es/camarasEtraffic/163994.jpg',
       },
     ],
     socialNetwork: {
