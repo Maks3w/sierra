@@ -9,26 +9,26 @@ interface WebcamImageProps {
   className?: string,
 }
 
-const generateFreshUrl = (webcam: Webcam) => {
-  const timestamp = new Date().getTime();
+const generateUrl = (webcam: Webcam, timestamp?: number) => {
+  const url = timestamp === undefined ? webcam.url : `${webcam.url}?${timestamp}`;
 
   if (webcam.needsProxy) {
-    const encodedUrl = encodeURIComponent(`${webcam.url}?${timestamp}`);
+    const encodedUrl = encodeURIComponent(url);
     return `/imageProxy?url=${encodedUrl}`;
   }
 
-  return `${webcam.url}?${timestamp}`;
+  return url;
 }
 
 const WebcamImage = ({webcam, className}: WebcamImageProps) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [imageUrl, setImageUrl] = useState(generateFreshUrl(webcam));
+  const [imageUrl, setImageUrl] = useState(() => generateUrl(webcam));
   const refreshInterval = webcam.refreshInterval;
 
   const refreshHandler = useCallback(() => {
     setLoading(true);
-    setImageUrl(generateFreshUrl(webcam));
+    setImageUrl(generateUrl(webcam, Date.now()));
   }, [webcam]);
 
   const handleImageLoad = () => {
@@ -42,8 +42,12 @@ const WebcamImage = ({webcam, className}: WebcamImageProps) => {
   };
 
   useEffect(() => {
+    const initialRefresh = setTimeout(refreshHandler, 0);
     const interval = setInterval(refreshHandler, refreshInterval * 60 * 1000);
-    return () => clearInterval(interval);
+    return () => {
+      clearTimeout(initialRefresh);
+      clearInterval(interval);
+    };
   }, [refreshHandler, refreshInterval]);
 
   return (
