@@ -24,7 +24,8 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const res = await axios.get(url, {
+  const targetUrl = webcam ? webcam.url : weather!.value;
+  const res = await axios.get(targetUrl, {
     responseType: 'arraybuffer',
     headers: webcam?.headers ?? weather?.headers ?? {},
   });
