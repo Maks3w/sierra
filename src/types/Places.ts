@@ -33,6 +33,8 @@ export interface PublicTransport {
 export interface Weather {
   type: string;
   value: string;
+  needsProxy?: boolean;
+  headers?: Record<string, string>;
 }
 
 export interface Place {

@@ -59,6 +59,31 @@ describe('imageProxy route', () => {
     );
   });
 
+  it('allows weather image URLs marked needsProxy in placesConfig', async () => {
+    vi.mocked(axios.get).mockResolvedValue({
+      data: Buffer.from('fake-image-data'),
+      status: 200,
+      headers: {
+        'content-type': 'image/png',
+      },
+    });
+
+    const allowedUrl = 'https://www.ventamarcelino.com/meteo/tempdaycomp.png';
+    const request = new NextRequest(`http://localhost:3000/imageProxy?url=${encodeURIComponent(allowedUrl)}`);
+    const response = await GET(request);
+
+    expect(response.status).toBe(200);
+    expect(vi.mocked(axios.get)).toHaveBeenCalledWith(
+      allowedUrl,
+      expect.objectContaining({
+        responseType: 'arraybuffer',
+        headers: {
+          'Referer': 'https://www.ventamarcelino.com/',
+        },
+      })
+    );
+  });
+
   it('passes custom headers when defined in webcam config', async () => {
     // Mock axios response
     const mockImageData = Buffer.from('fake-image-data');

@@ -61,14 +61,26 @@ const places: Place[] = [
       {
         type: 'Temperatura',
         value: 'https://www.ventamarcelino.com/meteo/tempdaycomp.png',
+        needsProxy: true,
+        headers: {
+          'Referer': 'https://www.ventamarcelino.com/',
+        },
       },
       {
         type: 'Velocidad del viento',
         value: 'https://www.ventamarcelino.com/meteo/wspeeddaycomp.png',
+        needsProxy: true,
+        headers: {
+          'Referer': 'https://www.ventamarcelino.com/',
+        },
       },
       {
         type: 'Precipitaciones',
         value: 'https://www.ventamarcelino.com/meteo/rainday.png',
+        needsProxy: true,
+        headers: {
+          'Referer': 'https://www.ventamarcelino.com/',
+        },
       },
     ],
   },
@@ -174,6 +186,10 @@ const places: Place[] = [
       {
         type: 'Hotel Corzo',
         value: 'https://meteosierra.com/weewx/puerto/banner.png',
+        needsProxy: true,
+        headers: {
+          'Referer': 'https://meteosierra.com/',
+        },
       },
       {
         type: 'Aemet',
@@ -242,3 +258,4 @@ export default sortedPlaces;
 
 export const placesWithInfoNieve = places.filter(place => place.infoNieve !== undefined);
 export const webcamsWithProxy = places.flatMap(place => place.webcams.filter(webcam => webcam.needsProxy));
+export const weatherWithProxy = places.flatMap(place => place.weather.filter(weather => weather.needsProxy));

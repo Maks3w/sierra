@@ -60,7 +60,14 @@ export default async function Home({params}: {
                 <AemetWidget locationId={weather.value}/>
               )}
               {weather.type !== 'Aemet' && (
-                <Image src={weather.value} alt={weather.type} width={300} height={200} loading={"lazy"}/>
+                <Image
+                  src={weather.needsProxy ? `/imageProxy?url=${encodeURIComponent(weather.value)}` : weather.value}
+                  alt={weather.type}
+                  width={300}
+                  height={200}
+                  loading="lazy"
+                  unoptimized={weather.needsProxy}
+                />
               )}
             </div>
           </div>
