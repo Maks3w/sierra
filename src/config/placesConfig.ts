@@ -98,10 +98,22 @@ const places: Place[] = [
         providerImage: 'Puerto de Navacerrada',
         refreshInterval: 5,
         delayTime: 0,
-        url: 'https://meteosierra.com/cams/puerto/webcam.jpg',
+        url: 'https://meteosierra.com/cams/puerto-de-navacerrada/webcam.jpg',
         needsProxy: true,
         headers: {
-          'Referer': 'https://meteosierra.com/estaciones/puerto-de-navacerrada/',
+          'Referer': 'https://meteosierra.com/webcams/puerto-de-navacerrada/',
+        },
+      },
+      {
+        name: 'Pica de nieve',
+        providerName: 'Meteosierra',
+        providerImage: 'Webcam Telégrafo',
+        refreshInterval: 5,
+        delayTime: 0,
+        url: 'https://meteosierra.com/cams/telegrafo/webcam.jpg',
+        needsProxy: true,
+        headers: {
+          'Referer': 'https://meteosierra.com/webcams/telegrafo/',
         },
       },
       {
