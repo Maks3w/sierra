@@ -29,7 +29,7 @@ export default function DgtPmv({panel, urlBase}: DgtPmvProps) {
             style={{backgroundImage: `url(${PANEL_BACKGROUND})`}}
           >
             <div className={styles.pictogram}>
-              {leftPictogram && !leftPictogram.includes('--') && (
+              {leftPictogram && leftPictogram !== '0' && !leftPictogram.includes('--') && (
                 <Image
                   src={`${urlBase}/${leftPictogram}.png`}
                   width={42}
@@ -40,7 +40,7 @@ export default function DgtPmv({panel, urlBase}: DgtPmvProps) {
             </div>
             <p className={styles.cmsText}>{message}</p>
             <div className={styles.pictogram}>
-              {rightPictogram && !rightPictogram.includes('--') && (
+              {rightPictogram && rightPictogram !== '0' && !rightPictogram.includes('--') && (
                 <Image
                   src={`${urlBase}/${rightPictogram}.png`}
                   width={42}

@@ -28,7 +28,7 @@ const panelData = {
     },
     {
       alternancia: '2',
-      graficos: [],
+      graficos: [{pictograma: '0', subpanel: 1}],
       textos: [{texto: 'CONTROLES DE DROGAS', subpanel: 2}],
     },
   ],
@@ -48,6 +48,7 @@ describe('DgtPmv', () => {
     expect(screen.getAllByAltText('Señal izquierda')[0].getAttribute('src')).toBe(
       'https://etraffic.dgt.es/estaticosEtraffic/Iconografia/pictogramas/XDGT.png',
     );
+    expect(screen.getAllByAltText('Señal izquierda')).toHaveLength(1);
     expect(container.querySelector('#panel_1234_1')).not.toBeNull();
     expect(container.querySelector('#panel_1234_2')).not.toBeNull();
   });
