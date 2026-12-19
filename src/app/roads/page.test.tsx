@@ -1,6 +1,7 @@
 import {render, screen} from '@testing-library/react';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 import PmvPage from './page';
+import m601FogIncident from '@/lib/dgt/fixtures/etraffic/m601-fog.2026-12-19.json';
 
 const {
   getCamarasMock,
@@ -35,6 +36,10 @@ vi.mock('@/components/WebcamImage', () => ({
   default: ({webcam}: {webcam: {name: string; url: string}}) => (
     <div data-testid="webcam">{webcam.name}|{webcam.url}</div>
   ),
+}));
+
+vi.mock('next/image', () => ({
+  default: ({src}: {src: string}) => <span data-testid="dgt-subtype-icon" data-src={src}/>,
 }));
 
 vi.mock('@/components/Section', () => ({
@@ -164,16 +169,39 @@ describe('PmvPage', () => {
 
     render(await PmvPage());
 
-    expect(screen.getByText('Obras - M-601')).toBeTruthy();
+    const incidentHeading = screen.getByRole('heading', {name: 'Obras - M-601 PK 20.1–20.3'});
+    const panelHeading = screen.getByRole('heading', {name: 'PMV - CL-601 PK 24'});
+    const cameraHeading = screen.getByRole('heading', {name: 'Cámara - M-607 PK 18.5'});
+
+    expect(incidentHeading.querySelector('[data-testid="dgt-subtype-icon"]')).not.toBeNull();
+    expect(panelHeading.firstElementChild?.textContent).toBe('📟');
+    expect(cameraHeading.firstElementChild?.textContent).toBe('📹');
     expect(screen.getByText('Carril cortado')).toBeTruthy();
     expect(screen.queryByText('N-999')).toBeNull();
     expect(screen.queryByText('Meteorológicos - M-601')).toBeNull();
     expect(screen.queryByText('PMV - M-601 PK 30')).toBeNull();
     expect(screen.queryByText(/M-607 PK 30/)).toBeNull();
-    expect(screen.getByText('PMV - CL-601 PK 24')).toBeTruthy();
     expect(screen.getByTestId('dgt-pmv').textContent).toBe('panel-1');
     expect(screen.getByTestId('webcam').textContent).toBe(
       'M-607|https://etraffic.dgt.es/camarasEtraffic/camera-1.jpg',
     );
+  });
+
+  it('renders the DGT M-601 fog incident from its feed fixture', async () => {
+    getFilteredDataMock.mockResolvedValue([m601FogIncident]);
+
+    render(await PmvPage());
+
+    const incidentHeading = screen.getByRole('heading', {name: 'Meteorológicos - M-601 PK 20'});
+
+    expect(incidentHeading.querySelector('[data-testid="dgt-subtype-icon"]')).not.toBeNull();
+    expect(screen.getByText('Niebla')).toBeTruthy();
+    expect(screen.getByText('Visibilidad reducida')).toBeTruthy();
+    expect(screen.getByText('Sentido: Ambos sentidos')).toBeTruthy();
+    expect(screen.getByTestId('dgt-subtype-icon').getAttribute('data-src')).toBe(
+      'https://etraffic.dgt.es/estaticosEtraffic/Iconografia/iconografiaSubtipoVialidad/visibilidadReducida.png?inline',
+    );
+    expect(screen.queryByText('Cercedilla, Madrid')).toBeNull();
+    expect(screen.queryByText('2026-12-19T11:23:47')).toBeNull();
   });
 });
