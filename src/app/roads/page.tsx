@@ -1,6 +1,8 @@
 import DgtPmv from '@/components/dgt/DgtPmv';
 import WebcamImage from '@/components/WebcamImage';
 import Section from '@/components/Section';
+import CardTitle from '@/components/CardTitle';
+import DgtIncidentCard from '@/components/dgt/DgtIncidentCard';
 import {
   filterEquipmentByBounds,
   filterSituationsByBounds,
@@ -45,33 +47,16 @@ export default async function PmvPage() {
     <>
       <Section>
         {incidents.map((item) => (
-          <article className="bg-gray-800 rounded-lg shadow-md overflow-hidden" key={item.id}>
-            <h2 className="text-lg font-semibold p-4 bg-gray-700 text-white">
-              {item.causa} - {item.carretera}
-            </h2>
-            <div className="p-4 text-white">
-              <p>{item.subtipoVialidad || item.subcausa}</p>
-              {(item.municipioIni || item.provinciaIni) && (
-                <p>{[item.municipioIni, item.provinciaIni].filter(Boolean).join(', ')}</p>
-              )}
-              {item.pkIni !== null && (
-                <p>
-                  PK {item.pkIni}
-                  {item.pkFin !== null && item.pkFin !== item.pkIni && `–${item.pkFin}`}
-                </p>
-              )}
-              <p>{item.fechaInicio}</p>
-            </div>
-          </article>
+          <DgtIncidentCard incident={item} key={item.id}/>
         ))}
       </Section>
       <hr className="my-6"/>
       <Section>
         {panels.map((panel) => (
           <div className="bg-gray-800 rounded-lg shadow-md overflow-hidden" key={panel.idPMV}>
-            <h2 className="text-lg font-semibold p-4 bg-gray-700 text-white">
+            <CardTitle category="pmv">
               PMV - {panel.carretera} PK {panel.pk}
-            </h2>
+            </CardTitle>
             <DgtPmv
               panel={panelData.pmvDatos.find((data) => String(data.idPMV) === String(panel.idPMV))}
               urlBase={panelData.urlBase}
@@ -83,9 +68,9 @@ export default async function PmvPage() {
       <Section>
         {cameras.map((camera) => (
           <div className="bg-gray-800 rounded-lg shadow-md overflow-hidden" key={camera.idCamara}>
-            <h2 className="text-lg font-semibold p-4 bg-gray-700 text-white">
+            <CardTitle category="camera">
               Cámara - {camera.carretera} PK {camera.pk}
-            </h2>
+            </CardTitle>
             <div className="aspect-w-16 aspect-h-9 relative text-center">
               <WebcamImage webcam={{
                 name: camera.carretera,

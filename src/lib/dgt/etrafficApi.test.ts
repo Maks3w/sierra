@@ -1,6 +1,7 @@
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {afterEach, describe, expect, it, vi} from 'vitest';
+import outsideAreaIncidents from '@/lib/dgt/fixtures/etraffic/incidents-outside-area.2026-12-19.json';
 import {
   decodeEtrafficResponse,
   filterEquipmentByBounds,
@@ -29,6 +30,12 @@ const mockApiResponse = (name: string) => {
   const fetchMock = vi.fn().mockResolvedValue(new Response(payloadFixture(name, 'original.b64')));
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;
+};
+
+const encodeEtrafficResponse = (payload: unknown): string => {
+  const bytes = new TextEncoder().encode(JSON.stringify(payload));
+  const binary = Array.from(bytes, (byte) => String.fromCharCode(byte ^ 0x66)).join('');
+  return btoa(binary);
 };
 
 afterEach(() => {
@@ -73,23 +80,54 @@ describe('etrafficWEB cache APIs', () => {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({
-          filtrosVia: [
-            'Carreteras cortadas',
-            'Tráfico lento',
-            'Circulación restringida',
-            'Desvíos y embolsamientos',
-            'Otras vialidades',
-          ],
-          filtrosCausa: [
-            'Obras',
-            'Accidente',
-            'Meteorológicos',
-            'Restricciones de circulación',
-            'Otras incidencias',
-          ],
+          filtrosVia: [],
+          filtrosCausa: [],
         }),
       }),
     );
+  });
+
+  it('accepts new causes and records with absent optional fields', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(encodeEtrafficResponse({
+      situationsRecords: [{
+        id: 'future-incident',
+        situationId: 'future-situation',
+        carretera: 'M-601',
+        causa: 'Nueva categoría DGT',
+        geometria: '{"type":"Point","coordinates":[-4,40.8]}',
+      }],
+    })));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(getFilteredData()).resolves.toMatchObject([
+      {
+        id: 'future-incident',
+        causa: 'Nueva categoría DGT',
+      },
+    ]);
+  });
+
+  it('accepts representative incidents downloaded outside the local area', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(encodeEtrafficResponse({
+      situationsRecords: outsideAreaIncidents,
+    })));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const records = await getFilteredData();
+
+    expect(records.map(({causa}) => causa)).toEqual([
+      'Accidente',
+      'Meteorológicos',
+      'Obras',
+      'Otras incidencias',
+    ]);
+    expect(records.every(({pkFin}) => pkFin === null)).toBe(true);
+    expect(filterSituationsByBounds(records, {
+      north: 40.9,
+      east: -3.7,
+      south: 40.7,
+      west: -4.1,
+    })).toEqual([]);
   });
 
   it('returns decoded cameras and their image base URL', async () => {
@@ -193,6 +231,7 @@ describe('etrafficWEB cache APIs', () => {
         causa: 'Obras',
         subcausa: 'Obra',
         subtipoVialidad: 'Carril cortado',
+        sentido: 'both',
         fechaInicio: '',
         pkIni: 1,
         pkFin: 2,
@@ -207,6 +246,7 @@ describe('etrafficWEB cache APIs', () => {
         causa: 'Obras',
         subcausa: 'Obra',
         subtipoVialidad: 'Carril cortado',
+        sentido: 'both',
         fechaInicio: '',
         pkIni: 1,
         pkFin: 2,

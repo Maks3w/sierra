@@ -1,4 +1,5 @@
 import WebcamImage from './WebcamImage';
+import CardTitle from './CardTitle';
 import {Webcam} from '@/types/Places';
 
 interface WebcamCardProps {
@@ -8,7 +9,7 @@ interface WebcamCardProps {
 const WebcamCard = ({webcam}: WebcamCardProps) => {
   return (
     <div className="bg-gray-800 rounded-lg shadow-md overflow-hidden">
-      <h2 className="text-lg font-semibold p-4 bg-gray-700 text-white">{webcam.name}</h2>
+      <CardTitle category="camera">{webcam.name}</CardTitle>
       <div className="aspect-w-16 aspect-h-9 relative">
         <WebcamImage
           webcam={webcam}

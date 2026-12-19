@@ -8,6 +8,8 @@ import {notFound} from "next/navigation";
 import StopTimes from "@/components/crtm/StopTimes";
 import {Suspense} from "react";
 import Section from "@/components/Section";
+import CardTitle from "@/components/CardTitle";
+import {PublicTransportType} from "@/types/Places";
 
 export default async function Home({params}: {
   params: Promise<{ placeName: string }>
@@ -35,7 +37,7 @@ export default async function Home({params}: {
       <Section>
         {selectedPlace.infoNieve && (
           <div className="bg-gray-800 rounded-lg shadow-md overflow-hidden">
-            <h2 className="text-lg font-semibold p-4 bg-gray-700 text-white">Estación de esquí</h2>
+            <CardTitle category="ski">Estación de esquí</CardTitle>
             <div className="aspect-w-16 aspect-h-9 relative text-center">
               <InfonieveWidget estacion={selectedPlace.infoNieve}/>
             </div>
@@ -43,7 +45,7 @@ export default async function Home({params}: {
         )}
         {selectedPlace.socialNetwork.twitter && (
           <div className="bg-gray-800 rounded-lg shadow-md overflow-hidden">
-            <h2 className="text-lg font-semibold p-4 bg-gray-700 text-white">Redes Sociales</h2>
+            <CardTitle category="social">Redes Sociales</CardTitle>
             <div className="aspect-w-16 aspect-h-9 relative text-center">
               <a className="twitter-timeline" data-dnt="true" data-theme="dark" href={`https://x.com/${selectedPlace.socialNetwork.twitter}`}>Tweets by {selectedPlace.socialNetwork.twitter}</a> <script async src="https://platform.x.com/widgets.js" charSet="utf-8"></script>
             </div>
@@ -54,7 +56,7 @@ export default async function Home({params}: {
       <Section>
         {selectedPlace.weather.map((weather) => (
           <div className="bg-gray-800 rounded-lg shadow-md overflow-hidden" key={weather.type}>
-            <h2 className="text-lg font-semibold p-4 bg-gray-700 text-white">{weather.type}</h2>
+            <CardTitle category="weather">{weather.type}</CardTitle>
             <div className="aspect-w-16 aspect-h-9 relative text-center bg-white">
               {weather.type === 'Aemet' && (
                 <AemetWidget locationId={weather.value}/>
@@ -77,9 +79,9 @@ export default async function Home({params}: {
       <Section>
         {selectedPlace.publicTransport.map((transport) => (
           <div className="bg-gray-800 rounded-lg shadow-md overflow-hidden" key={transport.id}>
-            <h2 className="text-lg font-semibold p-4 bg-gray-700 text-white">
+            <CardTitle category={transport.type === PublicTransportType.BUS ? 'bus' : 'train'}>
               {transport.type} - {transport.direction} - Stop: {transport.id}
-            </h2>
+            </CardTitle>
             <div className="aspect-w-16 aspect-h-9 relative text-left">
               <Suspense fallback={"Loading ..."}>
                 <StopTimes stopId={transport.id}/>

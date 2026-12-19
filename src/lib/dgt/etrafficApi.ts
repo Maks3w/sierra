@@ -14,13 +14,14 @@ export interface SituationRecord {
   situationId: string;
   carretera: string;
   causa: string;
-  subcausa: string;
-  subtipoVialidad: string;
-  fechaInicio: string;
-  pkIni: number | null;
-  pkFin: number | null;
-  provinciaIni: string | null;
-  municipioIni: string | null;
+  subcausa?: string | null;
+  subtipoVialidad?: string | null;
+  sentido?: string | null;
+  fechaInicio?: string | null;
+  pkIni?: number | null;
+  pkFin?: number | null;
+  provinciaIni?: string | null;
+  municipioIni?: string | null;
   geometria: string;
 }
 
@@ -94,20 +95,8 @@ export interface Campaign {
 }
 
 const DEFAULT_FILTERS: FilteredDataFilters = {
-  filtrosVia: [
-    'Carreteras cortadas',
-    'Tráfico lento',
-    'Circulación restringida',
-    'Desvíos y embolsamientos',
-    'Otras vialidades',
-  ],
-  filtrosCausa: [
-    'Obras',
-    'Accidente',
-    'Meteorológicos',
-    'Restricciones de circulación',
-    'Otras incidencias',
-  ],
+  filtrosVia: [],
+  filtrosCausa: [],
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> => (
@@ -116,6 +105,14 @@ const isRecord = (value: unknown): value is Record<string, unknown> => (
 
 const hasString = (value: Record<string, unknown>, key: string): boolean => (
   typeof value[key] === 'string'
+);
+
+const hasOptionalString = (value: Record<string, unknown>, key: string): boolean => (
+  !(key in value) || value[key] === null || typeof value[key] === 'string'
+);
+
+const hasOptionalNumber = (value: Record<string, unknown>, key: string): boolean => (
+  !(key in value) || value[key] === null || typeof value[key] === 'number'
 );
 
 export const decodeEtrafficResponse = (payload: string): unknown => {
@@ -158,13 +155,14 @@ const isSituationRecord = (value: unknown): value is SituationRecord => (
   && hasString(value, 'situationId')
   && hasString(value, 'carretera')
   && hasString(value, 'causa')
-  && hasString(value, 'subcausa')
-  && hasString(value, 'subtipoVialidad')
-  && hasString(value, 'fechaInicio')
-  && (typeof value.pkIni === 'number' || value.pkIni === null)
-  && (typeof value.pkFin === 'number' || value.pkFin === null)
-  && (typeof value.provinciaIni === 'string' || value.provinciaIni === null)
-  && (typeof value.municipioIni === 'string' || value.municipioIni === null)
+  && hasOptionalString(value, 'subcausa')
+  && hasOptionalString(value, 'subtipoVialidad')
+  && hasOptionalString(value, 'sentido')
+  && hasOptionalString(value, 'fechaInicio')
+  && hasOptionalNumber(value, 'pkIni')
+  && hasOptionalNumber(value, 'pkFin')
+  && hasOptionalString(value, 'provinciaIni')
+  && hasOptionalString(value, 'municipioIni')
   && hasString(value, 'geometria')
 );
 
