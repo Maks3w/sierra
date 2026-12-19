@@ -24,10 +24,17 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const targetUrl = webcam ? webcam.url : weather!.value;
-  const res = await axios.get(targetUrl, {
+  const configuredUrl = webcam ? webcam.url : weather!.value;
+  const targetUrl = new URL(configuredUrl);
+  const query = url.slice(url.indexOf('?') + 1);
+  if (/^(?:\d+|t=\d+)$/.test(query)) {
+    targetUrl.search = `?${query}`;
+  }
+
+  const res = await axios.get(targetUrl.toString(), {
     responseType: 'arraybuffer',
     headers: webcam?.headers ?? weather?.headers ?? {},
+    maxRedirects: 0,
   });
 
   return new NextResponse(res.data, {
