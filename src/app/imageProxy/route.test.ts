@@ -55,6 +55,7 @@ describe('imageProxy route', () => {
       expect.objectContaining({
         responseType: 'arraybuffer',
         headers: {},
+        maxRedirects: 0,
       })
     );
   });
@@ -95,7 +96,7 @@ describe('imageProxy route', () => {
       },
     });
 
-    const allowedUrl = 'https://meteosierra.com/cams/puerto/webcam.jpg';
+    const allowedUrl = 'https://meteosierra.com/cams/puerto-de-navacerrada/webcam.jpg';
     const request = new NextRequest(`http://localhost:3000/imageProxy?url=${encodeURIComponent(allowedUrl + '?t=123')}`);
     const response = await GET(request);
 
@@ -105,8 +106,9 @@ describe('imageProxy route', () => {
       expect.objectContaining({
         responseType: 'arraybuffer',
         headers: {
-          'Referer': 'https://meteosierra.com/estaciones/puerto-de-navacerrada/',
+          'Referer': 'https://meteosierra.com/webcams/puerto-de-navacerrada/',
         },
+        maxRedirects: 0,
       })
     );
   });
@@ -123,10 +125,35 @@ describe('imageProxy route', () => {
     });
 
     const allowedUrl = 'https://puertonavacerrada.com/webcam/WEBcamTeleg.jpg';
-    const urlWithTimestamp = `${allowedUrl}?t=999999999`;
+    const urlWithTimestamp = `${allowedUrl}?999999999`;
     const request = new NextRequest(`http://localhost:3000/imageProxy?url=${encodeURIComponent(urlWithTimestamp)}`);
     const response = await GET(request);
 
     expect(response.status).toBe(200);
+    expect(vi.mocked(axios.get)).toHaveBeenCalledWith(
+      urlWithTimestamp,
+      expect.objectContaining({ maxRedirects: 0 })
+    );
+  });
+
+  it('does not forward arbitrary query parameters to the upstream', async () => {
+    vi.mocked(axios.get).mockResolvedValue({
+      data: Buffer.from('fake-image-data'),
+      status: 200,
+      headers: {
+        'content-type': 'image/jpeg',
+      },
+    });
+
+    const allowedUrl = 'https://puertonavacerrada.com/webcam/WEBcamTeleg.jpg';
+    const urlWithUntrustedQuery = `${allowedUrl}?t=123&redirect=https://evil.com`;
+    const request = new NextRequest(`http://localhost:3000/imageProxy?url=${encodeURIComponent(urlWithUntrustedQuery)}`);
+    const response = await GET(request);
+
+    expect(response.status).toBe(200);
+    expect(vi.mocked(axios.get)).toHaveBeenCalledWith(
+      allowedUrl,
+      expect.objectContaining({ maxRedirects: 0 })
+    );
   });
 });
