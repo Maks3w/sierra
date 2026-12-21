@@ -12,6 +12,8 @@ import {
   getPMVs,
 } from '@/lib/dgt/etrafficApi';
 
+export const revalidate = 300;
+
 const ROADS = [
   'CL-601',
   'M-601',
