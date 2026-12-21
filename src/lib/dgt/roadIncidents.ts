@@ -45,7 +45,7 @@ export interface RoadTrafficSnapshotItem {
   title: string;
   details: string;
   fingerprint: string;
-  image?: string;
+  icons?: string[];
 }
 
 const getPkLabel = (pkIni?: number | null, pkFin?: number | null): string | null => {
@@ -117,33 +117,25 @@ export const buildRoadTrafficSnapshot = (
       ),
       message: alternation.textos
         .find((text) => text.subpanel === 2)
-        ?.texto.replaceAll('XXXXXXXXXXXX', '') ?? '',
+        ?.texto.replaceAll('XXXXXXXXXXXX', '').trim() ?? '',
       rightPictogram: isVisiblePictogram(
         alternation.graficos.find((graphic) => graphic.subpanel === 3)?.pictograma,
       ),
     })) ?? [];
-    const details = [
-      `PK ${panel.pk}`,
-      ...displayedAlternations.map(({message, leftPictogram, rightPictogram}) => (
-        [
-          message || null,
-          leftPictogram ? `Icono izq. ${leftPictogram}` : null,
-          rightPictogram ? `Icono der. ${rightPictogram}` : null,
-        ].filter((detail): detail is string => detail !== null).join(' ')
-      )).filter(Boolean),
-    ];
-    const imagePictogram = displayedAlternations
+    const details = displayedAlternations
+      .map(({message}) => message)
+      .filter(Boolean)
+      .join('\n');
+    const icons = displayedAlternations
       .flatMap(({leftPictogram, rightPictogram}) => [leftPictogram, rightPictogram])
-      .find((pictogram): pictogram is string => Boolean(pictogram));
+      .filter((pictogram): pictogram is string => Boolean(pictogram));
 
     return {
       id: `pmv:${panel.idPMV}`,
       type: 'pmv' as const,
       title: `PMV - ${panel.carretera}`,
-      details: details.join(' · '),
-      ...(imagePictogram && pictogramUrlBase
-        ? {image: `${pictogramUrlBase.replace(/\/+$/, '')}/${encodeURIComponent(imagePictogram)}.png`}
-        : {}),
+      details,
+      ...(icons.length > 0 && pictogramUrlBase ? {icons} : {}),
       fingerprint: JSON.stringify([
         panel.carretera,
         panel.pk,
