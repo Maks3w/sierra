@@ -61,6 +61,14 @@ describe('DgtIncidentCard', () => {
     );
   });
 
+  it('shows the payload source in the incident details', () => {
+    render(
+      <DgtIncidentCard incident={{...m601FogIncident, fuente: 'DGT3.0'}}/>,
+    );
+
+    expect(screen.getByText('Fuente: DGT3.0')).toBeTruthy();
+  });
+
   it('renders a future cause without assuming optional fields exist', () => {
     const incident: SituationRecord = {
       id: 'future-incident',

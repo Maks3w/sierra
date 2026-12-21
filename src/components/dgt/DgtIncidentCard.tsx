@@ -106,6 +106,7 @@ export default function DgtIncidentCard({incident}: DgtIncidentCardProps) {
           <p>{incident.subtipoVialidad}</p>
         )}
         {incident.sentido && <p>Sentido: {getDirectionLabel(incident.sentido)}</p>}
+        {incident.fuente && <p>Fuente: {incident.fuente}</p>}
       </div>
     </article>
   );

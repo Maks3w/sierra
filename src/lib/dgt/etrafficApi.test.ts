@@ -65,6 +65,7 @@ describe('etrafficWEB cache APIs', () => {
       id: '18811074',
       carretera: 'N-400',
       causa: 'Obras',
+      fuente: 'DGT',
       subtipoVialidad: 'Estrechamiento',
     });
     const recordsInBounds = filterSituationsByBounds(records, {

@@ -14,6 +14,7 @@ export interface SituationRecord {
   situationId: string;
   carretera: string;
   causa: string;
+  fuente?: string | null;
   subcausa?: string | null;
   subtipoVialidad?: string | null;
   sentido?: string | null;
@@ -155,6 +156,7 @@ const isSituationRecord = (value: unknown): value is SituationRecord => (
   && hasString(value, 'situationId')
   && hasString(value, 'carretera')
   && hasString(value, 'causa')
+  && hasOptionalString(value, 'fuente')
   && hasOptionalString(value, 'subcausa')
   && hasOptionalString(value, 'subtipoVialidad')
   && hasOptionalString(value, 'sentido')
