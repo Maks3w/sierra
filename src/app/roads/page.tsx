@@ -5,46 +5,27 @@ import CardTitle from '@/components/CardTitle';
 import DgtIncidentCard from '@/components/dgt/DgtIncidentCard';
 import {
   filterEquipmentByBounds,
-  filterSituationsByBounds,
   getCamaras,
-  getFilteredData,
   getPMVDatos,
-  getPMVs,
 } from '@/lib/dgt/etrafficApi';
+import {
+  getRoadIncidents,
+  getRoadPanels,
+  ROAD_ROUTES,
+  ROAD_VIEW_BOUNDS,
+} from '@/lib/dgt/roadIncidents';
 
-export const revalidate = 60;
-
-const ROADS = [
-  'CL-601',
-  'M-601',
-  'SG-615',
-  'M-604',
-  'M-614',
-  'A-6',
-  'M-607',
-];
-
-const ROAD_VIEW_BOUNDS = {
-  north: 40.9,
-  east: -3.7,
-  south: 40.7,
-  west: -4.1,
-};
+export const revalidate = 0;
 
 export default async function PmvPage() {
-  const [situations, cameraData, allPanels, panelData] = await Promise.all([
-    getFilteredData(),
+  const [incidents, cameraData, panels, panelData] = await Promise.all([
+    getRoadIncidents(),
     getCamaras(),
-    getPMVs(),
+    getRoadPanels(),
     getPMVDatos(),
   ]);
-  const incidents = filterSituationsByBounds(situations, ROAD_VIEW_BOUNDS)
-    .filter((item) => ROADS.includes(item.carretera));
   const cameras = filterEquipmentByBounds(cameraData.camaras, ROAD_VIEW_BOUNDS)
-    .filter((camera) => ROADS.includes(camera.carretera));
-  const panels = filterEquipmentByBounds(allPanels, ROAD_VIEW_BOUNDS)
-    .filter((panel) => ROADS.includes(panel.carretera));
-
+    .filter((camera) => ROAD_ROUTES.includes(camera.carretera));
   return (
     <>
       <Section>

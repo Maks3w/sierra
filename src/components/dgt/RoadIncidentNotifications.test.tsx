@@ -1,0 +1,182 @@
+import {fireEvent, render, screen, waitFor} from '@testing-library/react';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import RoadIncidentNotifications from './RoadIncidentNotifications';
+import type {RoadTrafficSnapshotItem} from '@/lib/dgt/roadIncidents';
+
+const {refreshMock, pathnameMock} = vi.hoisted(() => ({
+  refreshMock: vi.fn(),
+  pathnameMock: vi.fn(() => '/'),
+}));
+
+vi.mock('next/navigation', () => ({
+  usePathname: pathnameMock,
+  useRouter: () => ({refresh: refreshMock}),
+}));
+
+const notifications: Array<{
+  title: string;
+  options?: NotificationOptions & {image?: string};
+}> = [];
+const originalVisibilityState = Object.getOwnPropertyDescriptor(document, 'visibilityState');
+const originalSecureContext = Object.getOwnPropertyDescriptor(window, 'isSecureContext');
+
+class MockNotification {
+  static permission: NotificationPermission = 'default';
+
+  static async requestPermission(): Promise<NotificationPermission> {
+    MockNotification.permission = 'granted';
+    return 'granted';
+  }
+
+  onclick: ((event: Event) => void) | null = null;
+
+  constructor(title: string, options?: NotificationOptions) {
+    notifications.push({title, options});
+  }
+
+  close() {}
+}
+
+describe('RoadIncidentNotifications', () => {
+  let hasFocus: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    notifications.length = 0;
+    refreshMock.mockReset();
+    pathnameMock.mockReturnValue('/');
+    MockNotification.permission = 'default';
+    vi.stubGlobal('Notification', MockNotification);
+    Object.defineProperty(window, 'isSecureContext', {configurable: true, value: true});
+    Object.defineProperty(document, 'visibilityState', {configurable: true, value: 'visible'});
+    hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    if (originalVisibilityState) {
+      Object.defineProperty(document, 'visibilityState', originalVisibilityState);
+    } else {
+      Reflect.deleteProperty(document, 'visibilityState');
+    }
+    if (originalSecureContext) {
+      Object.defineProperty(window, 'isSecureContext', originalSecureContext);
+    } else {
+      Reflect.deleteProperty(window, 'isSecureContext');
+    }
+  });
+
+  it('reports new, removed, and updated road items in background after activation', async () => {
+    const initialSnapshot: RoadTrafficSnapshotItem[] = [
+      {
+        id: 'incident:existing',
+        type: 'incident',
+        title: 'Otras incidencias - CL-601',
+        details: 'PK 7.5 · Vehículo detenido',
+        fingerprint: 'incident-before',
+      },
+      {
+        id: 'pmv:removed',
+        type: 'pmv',
+        title: 'PMV - CL-601',
+        details: 'PK 8 · Desvío',
+        fingerprint: 'pmv-before',
+      },
+    ];
+    const currentSnapshot: RoadTrafficSnapshotItem[] = [
+      {
+        ...initialSnapshot[0],
+        details: 'PK 7.5 · Vehículo detenido · Sentido creciente',
+        fingerprint: 'incident-after',
+      },
+      {
+        id: 'incident:new',
+        type: 'incident',
+        title: 'Obras - M-601',
+        details: 'PK 12 · Carril cortado',
+        fingerprint: 'new-incident',
+      },
+      {
+        id: 'pmv:new',
+        type: 'pmv',
+        title: 'PMV - M-601',
+        details: 'PK 15 · Nieve',
+        fingerprint: 'new-pmv',
+        image: 'https://etraffic.dgt.es/estaticosEtraffic/Iconografia/pictogramas/NIEVE.png',
+      },
+    ];
+    const fetchMock = vi.fn().mockImplementation(async () => (
+      new Response(JSON.stringify(currentSnapshot))
+    ));
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<RoadIncidentNotifications initialSnapshot={initialSnapshot}/>);
+
+    fireEvent.click(screen.getByRole('button', {name: 'Activar avisos'}));
+    await waitFor(() => {
+      expect(screen.queryByRole('button', {name: 'Activar avisos'})).toBeNull();
+    });
+    expect(notifications).toHaveLength(0);
+    expect(fetch).not.toHaveBeenCalled();
+
+    Object.defineProperty(document, 'visibilityState', {configurable: true, value: 'hidden'});
+    hasFocus.mockReturnValue(false);
+    document.dispatchEvent(new Event('visibilitychange'));
+
+    await waitFor(() => expect(notifications).toHaveLength(1));
+    expect(notifications[0].title).toBe('Cambios en /roads');
+    expect(notifications[0].options?.body).toContain('Incidencia actualizada');
+    expect(notifications[0].options?.body).toContain('Nueva incidencia');
+    expect(notifications[0].options?.body).toContain('Nuevo PMV');
+    expect(notifications[0].options?.body).toContain('PMV desaparecido');
+    expect(notifications[0].options?.image).toBe(
+      'https://etraffic.dgt.es/estaticosEtraffic/Iconografia/pictogramas/NIEVE.png',
+    );
+    expect(fetch).toHaveBeenCalledWith('/api/roads/traffic-snapshot', {cache: 'no-store'});
+
+    document.dispatchEvent(new Event('visibilitychange'));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(notifications).toHaveLength(1);
+  });
+
+  it('loads a baseline when mounted globally without a page-provided snapshot', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify([]))));
+
+    render(<RoadIncidentNotifications/>);
+    fireEvent.click(screen.getByRole('button', {name: 'Activar avisos'}));
+
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith(
+      '/api/roads/traffic-snapshot',
+      {cache: 'no-store'},
+    ));
+    expect(notifications).toHaveLength(0);
+  });
+
+  it('refreshes /roads when visible traffic changes are detected', async () => {
+    MockNotification.permission = 'granted';
+    pathnameMock.mockReturnValue('/roads');
+    const initialSnapshot: RoadTrafficSnapshotItem[] = [{
+      id: 'incident:existing',
+      type: 'incident',
+      title: 'Otras incidencias - CL-601',
+      details: 'PK 7.5 · Vehículo detenido',
+      fingerprint: 'incident-before',
+    }];
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify([
+      {
+        ...initialSnapshot[0],
+        details: 'PK 7.5 · Vehículo detenido · Sentido creciente',
+        fingerprint: 'incident-after',
+      },
+    ]))));
+
+    render(<RoadIncidentNotifications initialSnapshot={initialSnapshot}/>);
+
+    await waitFor(() => expect(refreshMock).toHaveBeenCalledOnce());
+    expect(notifications).toHaveLength(0);
+    expect(fetch).toHaveBeenCalledWith(
+      '/api/roads/traffic-snapshot',
+      {cache: 'no-store'},
+    );
+  });
+});

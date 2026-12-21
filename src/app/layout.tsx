@@ -3,6 +3,7 @@ import "../styles/globals.css";
 import {Metadata} from "next";
 import { Analytics } from "@vercel/analytics/react"
 import PlaceSelector from "@/components/PlaceSelector";
+import RoadIncidentNotifications from "@/components/dgt/RoadIncidentNotifications";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -32,6 +33,7 @@ export default function RootLayout({
       <PlaceSelector/>
     </nav>
     <main className="min-h-screen p-4 bg-gradient-to-b from-gray-800 to-gray-900">
+      <RoadIncidentNotifications/>
       {children}
     </main>
     <Analytics />
