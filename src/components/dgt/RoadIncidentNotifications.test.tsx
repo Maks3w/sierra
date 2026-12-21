@@ -78,10 +78,17 @@ describe('RoadIncidentNotifications', () => {
       {
         id: 'pmv:removed',
         type: 'pmv',
-        title: 'PMV - CL-601',
+        title: 'PMV - CL-601 · PK 7.8',
         details: 'ATENCIÓN DESVÍO',
         fingerprint: 'pmv-before',
         icons: ['P31I'],
+      },
+      {
+        id: 'pmv:updated',
+        type: 'pmv',
+        title: 'PMV - CL-601 · PK 8.2',
+        details: 'OBRAS',
+        fingerprint: 'pmv-before-update',
       },
     ];
     const currentSnapshot: RoadTrafficSnapshotItem[] = [
@@ -100,10 +107,17 @@ describe('RoadIncidentNotifications', () => {
       {
         id: 'pmv:new',
         type: 'pmv',
-        title: 'PMV - M-601',
+        title: 'PMV - M-601 · PK 12.4',
         details: 'NIEVE',
         fingerprint: 'new-pmv',
         icons: ['S118', 'NIEVE'],
+      },
+      {
+        id: 'pmv:updated',
+        type: 'pmv',
+        title: 'PMV - CL-601 · PK 8.2',
+        details: 'DESVÍO',
+        fingerprint: 'pmv-after-update',
       },
     ];
     const fetchMock = vi.fn().mockImplementation(async () => (
@@ -124,30 +138,31 @@ describe('RoadIncidentNotifications', () => {
     hasFocus.mockReturnValue(false);
     document.dispatchEvent(new Event('visibilitychange'));
 
-    await waitFor(() => expect(notifications).toHaveLength(4));
+    await waitFor(() => expect(notifications).toHaveLength(5));
     expect(notifications.map(({title}) => title)).toEqual([
       'Incidencia actualizada',
       'Nueva incidencia',
       'Nuevo PMV',
+      'PMV actualizado',
       'PMV desaparecido',
     ]);
     expect(notifications[0].options?.body).toContain('Otras incidencias - CL-601');
     expect(notifications[1].options?.body).toContain('Obras - M-601');
-    expect(notifications[2].options?.body).toBe('NIEVE');
-    expect(notifications[2].options?.body).not.toContain('PMV -');
+    expect(notifications[2].options?.body).toBe('M-601 · PK 12.4\nNIEVE');
     expect(notifications[2].options?.body).not.toContain('S118');
     expect(notifications[2].options?.image).toBe(
       'http://localhost:3000/api/roads/traffic-snapshot/image?icons=S118,NIEVE',
     );
-    expect(notifications[3].options?.body).toBe('ATENCIÓN DESVÍO');
-    expect(notifications[3].options?.image).toBe(
+    expect(notifications[3].options?.body).toBe('CL-601 · PK 8.2\nDESVÍO');
+    expect(notifications[4].options?.body).toBe('CL-601 · PK 7.8\nATENCIÓN DESVÍO');
+    expect(notifications[4].options?.image).toBe(
       'http://localhost:3000/api/roads/traffic-snapshot/image?icons=P31I',
     );
     expect(fetch).toHaveBeenCalledWith('/api/roads/traffic-snapshot', {cache: 'no-store'});
 
     document.dispatchEvent(new Event('visibilitychange'));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
-    expect(notifications).toHaveLength(4);
+    expect(notifications).toHaveLength(5);
   });
 
   it('loads a baseline when mounted globally without a page-provided snapshot', async () => {

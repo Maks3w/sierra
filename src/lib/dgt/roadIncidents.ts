@@ -133,7 +133,7 @@ export const buildRoadTrafficSnapshot = (
     return {
       id: `pmv:${panel.idPMV}`,
       type: 'pmv' as const,
-      title: `PMV - ${panel.carretera}`,
+      title: `PMV - ${panel.carretera} · PK ${panel.pk}`,
       details,
       ...(icons.length > 0 && pictogramUrlBase ? {icons} : {}),
       fingerprint: JSON.stringify([
