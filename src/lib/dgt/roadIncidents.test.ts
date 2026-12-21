@@ -34,6 +34,7 @@ describe('buildRoadTrafficSnapshot', () => {
       'https://etraffic.dgt.es/estaticosEtraffic/Iconografia/pictogramas/',
     );
 
+    expect(snapshot[0].title).toBe('PMV - CL-601 · PK 7.8');
     expect(snapshot[0].icons).toEqual(['P31I', 'XDGT', 'S118']);
     expect(snapshot[0].details).toBe('ATENCIÓN\nDESVÍO');
   });

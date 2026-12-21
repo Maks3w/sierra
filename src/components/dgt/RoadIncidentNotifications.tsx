@@ -59,7 +59,10 @@ const getTrafficChangeTitle = ({kind, item}: TrafficChange): string => {
 };
 
 const getTrafficChangeLabel = ({kind, item}: TrafficChange): string => {
-  if (item.type === 'pmv') return item.details;
+  if (item.type === 'pmv') {
+    const location = item.title.replace(/^PMV - /, '');
+    return `${location}${item.details ? `\n${item.details}` : ''}`;
+  }
   return `${getTrafficChangeTitle({kind, item})}: ${item.title}${item.details ? ` — ${item.details}` : ''}`;
 };
 
