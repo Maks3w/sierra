@@ -69,7 +69,7 @@ describe('imageProxy route', () => {
       },
     });
 
-    const allowedUrl = 'https://www.ventamarcelino.com/meteo/tempdaycomp.png';
+    const allowedUrl = 'https://meteocercedilla.com/estacion/heatchillcomp.png';
     const request = new NextRequest(`http://localhost:3000/imageProxy?url=${encodeURIComponent(allowedUrl)}`);
     const response = await GET(request);
 
@@ -79,7 +79,7 @@ describe('imageProxy route', () => {
       expect.objectContaining({
         responseType: 'arraybuffer',
         headers: {
-          'Referer': 'https://www.ventamarcelino.com/',
+          'Referer': 'https://meteocercedilla.com/',
         },
       })
     );
