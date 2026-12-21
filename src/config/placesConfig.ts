@@ -60,26 +60,26 @@ const places: Place[] = [
     weather: [
       {
         type: 'Temperatura',
-        value: 'https://www.ventamarcelino.com/meteo/tempdaycomp.png',
+        value: 'https://meteocercedilla.com/estacion/heatchillcomp.png',
         needsProxy: true,
         headers: {
-          'Referer': 'https://www.ventamarcelino.com/',
+          'Referer': 'https://meteocercedilla.com/',
         },
       },
       {
         type: 'Velocidad del viento',
-        value: 'https://www.ventamarcelino.com/meteo/wspeeddaycomp.png',
+        value: 'https://meteocercedilla.com/estacion/wspeeddaycomp.png',
         needsProxy: true,
         headers: {
-          'Referer': 'https://www.ventamarcelino.com/',
+          'Referer': 'https://meteocercedilla.com/',
         },
       },
       {
         type: 'Precipitaciones',
-        value: 'https://www.ventamarcelino.com/meteo/rainday.png',
+        value: 'https://meteocercedilla.com/estacion/rainday.png',
         needsProxy: true,
         headers: {
-          'Referer': 'https://www.ventamarcelino.com/',
+          'Referer': 'https://meteocercedilla.com/',
         },
       },
     ],
