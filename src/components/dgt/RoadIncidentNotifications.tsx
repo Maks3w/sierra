@@ -39,7 +39,7 @@ const showNotification = (title: string, body: string, tag: string, image?: stri
   const options: TrafficNotificationOptions = {
     body,
     tag,
-    ...(image ? {image} : {}),
+    ...(image ? {image: new URL(image, window.location.href).toString()} : {}),
   };
   const notification = new window.Notification(title, options);
   notification.onclick = () => {
@@ -59,6 +59,7 @@ const getTrafficChangeTitle = ({kind, item}: TrafficChange): string => {
 };
 
 const getTrafficChangeLabel = ({kind, item}: TrafficChange): string => {
+  if (item.type === 'pmv') return item.details;
   return `${getTrafficChangeTitle({kind, item})}: ${item.title}${item.details ? ` — ${item.details}` : ''}`;
 };
 
@@ -71,7 +72,8 @@ const isRoadTrafficSnapshotItem = (value: unknown): value is RoadTrafficSnapshot
     && typeof item.title === 'string'
     && typeof item.details === 'string'
     && typeof item.fingerprint === 'string'
-    && (item.image === undefined || typeof item.image === 'string');
+    && (item.icons === undefined
+      || (Array.isArray(item.icons) && item.icons.every((icon) => typeof icon === 'string')));
 };
 
 interface RoadIncidentNotificationsProps {
@@ -146,17 +148,19 @@ export default function RoadIncidentNotifications({
           }
 
           if (isPageInBackground() && window.Notification.permission === 'granted') {
-            const lines = changes.slice(0, 5).map(getTrafficChangeLabel);
-            if (changes.length > lines.length) {
-              lines.push(`Y ${changes.length - lines.length} cambios más.`);
-            }
+            for (const change of changes) {
+              const icons = change.item.type === 'pmv' ? change.item.icons ?? [] : [];
+              const image = icons.length > 0
+                ? `/api/roads/traffic-snapshot/image?icons=${icons.map(encodeURIComponent).join(',')}`
+                : undefined;
 
-            showNotification(
-              changes.length === 1 ? getTrafficChangeTitle(changes[0]) : 'Cambios en /roads',
-              lines.join('\n'),
-              `roads:${changes.map(({kind, item}) => `${kind}:${item.id}`).sort().join('|')}`,
-              changes.find(({kind, item}) => kind !== 'removed' && item.type === 'pmv' && item.image)?.item.image,
-            );
+              showNotification(
+                getTrafficChangeTitle(change),
+                getTrafficChangeLabel(change),
+                `roads:${change.kind}:${change.item.id}`,
+                image,
+              );
+            }
           }
         }
 

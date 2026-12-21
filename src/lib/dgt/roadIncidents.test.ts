@@ -11,7 +11,7 @@ const panel = {
 };
 
 describe('buildRoadTrafficSnapshot', () => {
-  it('includes the first visible PMV pictogram as its notification image', () => {
+  it('includes all visible PMV pictograms and only its displayed texts', () => {
     const snapshot = buildRoadTrafficSnapshot(
       [],
       [panel],
@@ -21,22 +21,24 @@ describe('buildRoadTrafficSnapshot', () => {
         alternancias: [{
           alternancia: '1',
           graficos: [
-            {pictograma: '0', subpanel: 1},
+            {pictograma: 'P31I', subpanel: 1},
             {pictograma: 'XDGT', subpanel: 3},
           ],
           textos: [{texto: 'ATENCIÓN', subpanel: 2}],
+        }, {
+          alternancia: '2',
+          graficos: [{pictograma: 'S118', subpanel: 1}],
+          textos: [{texto: '   DESVÍO   ', subpanel: 2}],
         }],
       }],
       'https://etraffic.dgt.es/estaticosEtraffic/Iconografia/pictogramas/',
     );
 
-    expect(snapshot[0].image).toBe(
-      'https://etraffic.dgt.es/estaticosEtraffic/Iconografia/pictogramas/XDGT.png',
-    );
-    expect(snapshot[0].details).toContain('ATENCIÓN');
+    expect(snapshot[0].icons).toEqual(['P31I', 'XDGT', 'S118']);
+    expect(snapshot[0].details).toBe('ATENCIÓN\nDESVÍO');
   });
 
-  it('omits a PMV image when no visible pictogram is present', () => {
+  it('omits pictograms when none are visible', () => {
     const snapshot = buildRoadTrafficSnapshot(
       [],
       [panel],
@@ -52,6 +54,6 @@ describe('buildRoadTrafficSnapshot', () => {
       'https://etraffic.dgt.es/estaticosEtraffic/Iconografia/pictogramas',
     );
 
-    expect(snapshot[0].image).toBeUndefined();
+    expect(snapshot[0].icons).toBeUndefined();
   });
 });
