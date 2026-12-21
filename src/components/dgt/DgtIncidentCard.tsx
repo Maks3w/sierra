@@ -3,29 +3,51 @@ import CardTitle from '@/components/CardTitle';
 import type {SituationRecord} from '@/lib/dgt/etrafficApi';
 
 const DGT_SUBTYPE_ICON_BASE = 'https://etraffic.dgt.es/estaticosEtraffic/Iconografia/iconografiaSubtipoVialidad';
-const VERIFIED_DGT_SUBTYPES = new Set([
-  'Abierto',
-  'Carril cortado',
-  'Estrechamiento',
-  'Firme irregular',
-  'Itinerario alternativo',
-  'Pavimento deslizante',
-  'Prohibido adelantar',
-  'Visibilidad reducida',
+// Source: Etraffic's ICONOGRAFIA_SUBTIPO_VIALIDAD registry in https://etraffic.dgt.es/etrafficWEB/.
+const DGT_SUBTYPE_ICON_NAMES = new Map<string, string>([
+  ['Abierto', 'abierto'],
+  ['Circulacion Lenta', 'circulacionLenta'],
+  ['Desvío obligatorio', 'giroDerecha'],
+  ['Embolsamiento', 'giroDerecha'],
+  ['Advertencia', 'advertenciaVialidad'],
+  ['Excepto Autorizados', 'exceptoAutorizados'],
+  ['Estrechamiento', 'estrechamiento'],
+  ['Firme irregular', 'firmeIrregular'],
+  ['Itinerario alternativo', 'itinerarioAlternativo'],
+  ['Obligatorio cadenas o neumáticos invierno', 'cadenaObligatoria'],
+  ['Parking', 'parking'],
+  ['Pavimento deslizante', 'pavimentoDeslizante'],
+  ['Prohibido adelantar', 'prohibidoAdelantar'],
+  ['Restringido paso con altura superior a X', 'restriccionAltura'],
+  ['Restringido paso con ancho superior a X', 'restriccionAncho'],
+  ['Restringido paso con largo superior a X', 'restriccionLargo'],
+  ['Restringido paso con masa por eje superior a X', 'restriccionMasaporEje'],
+  ['Velocidad máxima limitada a X km/h', 'velocidadMaxima'],
+  ['Restringido paso con masa superior a X T', 'restriccionMasa'],
+  ['Visibilidad reducida', 'visibilidadReducida'],
+  ['Carril único doble sentido', 'semaforo'],
+  ['Ceda el paso', 'ceda'],
+  ['Animales en la vía', 'animales'],
+  ['Ciclistas en la vía', 'bicicleta'],
+  ['Peatones en la vía', 'peatonVia'],
+  ['Cortes en calzada', 'cerrado'],
+  ['Corte móvil', 'cerrado'],
+  ['Corte izquierdo', 'corteIzquierdo'],
+  ['Corte derecho', 'corteDerecho'],
+  ['Corte central', 'corteCentral'],
+  ['Corte central izquierdo', 'corteCentralIzquierdo'],
+  ['Corte central derecho', 'corteCentralDerecho'],
+  ['Carril Bus-Vao cerrado', 'carrilBusVaoCerrado'],
+  ['Carril reversible cerrado', 'carrilReversibleCerrado'],
+  ['Carril adicional circulacion lenta', 'carrilAdicionalCirculacionLenta'],
+  ['Carril adicional circulacion rapida', 'carrilAdicionalCirculacionRapida'],
+  ['Carril adicional circustancial', 'carrilAdicionalCircustancial'],
+  ['Carril Bus', 'carrilBus'],
+  ['Carril sentido contrario al habitual', 'carrilSentidoContrarioAlHabitual'],
+  ['Carril trenzado', 'carrilTrenzado'],
+  ['Velocidad controlada por radar', 'controlTemporalVelocidad'],
+  ['Carril cortado', 'carrilCortado'],
 ]);
-
-const toCamelCase = (label: string): string => {
-  const [first, ...rest] = label
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .match(/[A-Za-z0-9]+/g) ?? [];
-
-  if (!first) return '';
-
-  return first.toLowerCase() + rest
-    .map((word) => word[0].toUpperCase() + word.slice(1).toLowerCase())
-    .join('');
-};
 
 const getDirectionLabel = (direction: string): string => {
   switch (direction) {
@@ -57,8 +79,7 @@ interface DgtIncidentCardProps {
 
 export default function DgtIncidentCard({incident}: DgtIncidentCardProps) {
   const iconName = incident.subtipoVialidad
-    && VERIFIED_DGT_SUBTYPES.has(incident.subtipoVialidad)
-    ? toCamelCase(incident.subtipoVialidad)
+    ? DGT_SUBTYPE_ICON_NAMES.get(incident.subtipoVialidad)
     : undefined;
   const icon = iconName
     ? (

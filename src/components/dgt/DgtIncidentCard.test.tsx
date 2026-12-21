@@ -37,7 +37,7 @@ describe('DgtIncidentCard', () => {
     expect(icon.getAttribute('data-alt')).toBe('');
   });
 
-  it('converts DGT subtype labels to camelCase icon filenames', () => {
+  it('uses the copied DGT icon mapping for subtype labels', () => {
     render(
       <DgtIncidentCard
         incident={{...m601FogIncident, subtipoVialidad: 'Pavimento deslizante'}}
@@ -46,6 +46,18 @@ describe('DgtIncidentCard', () => {
 
     expect(screen.getByTestId('dgt-subtype-icon').getAttribute('data-src')).toBe(
       'https://etraffic.dgt.es/estaticosEtraffic/Iconografia/iconografiaSubtipoVialidad/pavimentoDeslizante.png?inline',
+    );
+  });
+
+  it('uses the DGT warning pictogram for the Advertencia subtype', () => {
+    render(
+      <DgtIncidentCard
+        incident={{...m601FogIncident, subtipoVialidad: 'Advertencia'}}
+      />,
+    );
+
+    expect(screen.getByTestId('dgt-subtype-icon').getAttribute('data-src')).toBe(
+      'https://etraffic.dgt.es/estaticosEtraffic/Iconografia/iconografiaSubtipoVialidad/advertenciaVialidad.png?inline',
     );
   });
 
@@ -66,8 +78,8 @@ describe('DgtIncidentCard', () => {
     expect(screen.queryByText(/2026/)).toBeNull();
   });
 
-  it('falls back to the warning icon when no verified subtype pictogram is known', () => {
-    const incident = outsideAreaIncidents[0];
+  it('falls back to the warning icon when no subtype pictogram is mapped', () => {
+    const incident = {...outsideAreaIncidents[0], subtipoVialidad: 'Future subtype'};
     render(<DgtIncidentCard incident={incident}/>);
 
     expect(screen.getByRole('heading', {
