@@ -29,11 +29,21 @@ export const getStopsInformation = async (stopId: string): Promise<Stop> => {
 export const getStopsTimes = async (stopId: string): Promise<StopTimes> => {
   const response = await crtmFetch(`https://www.crtm.es/widgets/api/GetStopsTimes.php?codStop=${stopId}&type=1&orderBy=2&stopTimesByIti=3`);
   const payload: GetStopsTimesResponse = await response.json();
-  // If stopTimes.linesStatus.LineStatus is not an array, make it an array
-  if (!Array.isArray(payload.stopTimes.linesStatus.LineStatus)) {
-    payload.stopTimes.linesStatus.LineStatus = [payload.stopTimes.linesStatus.LineStatus];
-  }
-  return payload.stopTimes;
+  const {times, linesStatus, ...stopTimes} = payload.stopTimes;
+  const stopTimeList = times.Time;
+  const lineStatusList = linesStatus.LineStatus;
+
+  return {
+    ...stopTimes,
+    times: {
+      Time: stopTimeList === undefined
+        ? []
+        : Array.isArray(stopTimeList) ? stopTimeList : [stopTimeList],
+    },
+    linesStatus: {
+      LineStatus: Array.isArray(lineStatusList) ? lineStatusList : [lineStatusList],
+    },
+  };
 }
 
 const crtmFetch = async (url: string) => {

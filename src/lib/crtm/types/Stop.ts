@@ -72,5 +72,12 @@ interface LineStatus {
 }
 
 export interface GetStopsTimesResponse {
-  stopTimes: StopTimes;
+  stopTimes: Omit<StopTimes, "times" | "linesStatus"> & {
+    times: {
+      Time?: Time | Time[];
+    };
+    linesStatus: {
+      LineStatus: LineStatus | LineStatus[];
+    };
+  };
 }

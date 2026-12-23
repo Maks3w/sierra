@@ -1,7 +1,7 @@
 'use client';
 
 import {useEffect, useRef, useState, useSyncExternalStore} from 'react';
-import {usePathname, useRouter} from 'next/navigation';
+import {usePathname, useRouter, useSearchParams} from 'next/navigation';
 import type {RoadTrafficSnapshotItem} from '@/lib/dgt/roadIncidents';
 
 const POLL_INTERVAL = 60_000;
@@ -88,6 +88,8 @@ export default function RoadIncidentNotifications({
 }: RoadIncidentNotificationsProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const notificationsEnabled = searchParams.get('notifications') === 'true';
   const permission = useSyncExternalStore(
     subscribeToNotificationPermission,
     getNotificationPermission,
@@ -99,7 +101,7 @@ export default function RoadIncidentNotifications({
   );
 
   useEffect(() => {
-    if (permission !== 'granted') return;
+    if (!notificationsEnabled || permission !== 'granted') return;
 
     let checking = false;
     let mounted = true;
@@ -201,7 +203,7 @@ export default function RoadIncidentNotifications({
       window.removeEventListener('focus', handleVisibilityChange);
       window.clearInterval(interval);
     };
-  }, [permission, pathname, router]);
+  }, [notificationsEnabled, permission, pathname, router]);
 
   const requestPermission = async () => {
     if (!window.isSecureContext || typeof window.Notification === 'undefined') {
@@ -216,7 +218,7 @@ export default function RoadIncidentNotifications({
     }
   };
 
-  if (permission === 'granted' && !error) return null;
+  if (!notificationsEnabled || (permission === 'granted' && !error)) return null;
 
   return (
     <div className="mb-4 rounded-lg bg-gray-800 p-4 text-white">

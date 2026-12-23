@@ -3,14 +3,18 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import RoadIncidentNotifications from './RoadIncidentNotifications';
 import type {RoadTrafficSnapshotItem} from '@/lib/dgt/roadIncidents';
 
-const {refreshMock, pathnameMock} = vi.hoisted(() => ({
+const {refreshMock, pathnameMock, notificationsEnabledMock} = vi.hoisted(() => ({
   refreshMock: vi.fn(),
   pathnameMock: vi.fn(() => '/'),
+  notificationsEnabledMock: vi.fn(() => 'true' as string | null),
 }));
 
 vi.mock('next/navigation', () => ({
   usePathname: pathnameMock,
   useRouter: () => ({refresh: refreshMock}),
+  useSearchParams: () => ({
+    get: (name: string) => name === 'notifications' ? notificationsEnabledMock() : null,
+  }),
 }));
 
 const notifications: Array<{
@@ -44,6 +48,7 @@ describe('RoadIncidentNotifications', () => {
     notifications.length = 0;
     refreshMock.mockReset();
     pathnameMock.mockReturnValue('/');
+    notificationsEnabledMock.mockReturnValue('true');
     MockNotification.permission = 'default';
     vi.stubGlobal('Notification', MockNotification);
     Object.defineProperty(window, 'isSecureContext', {configurable: true, value: true});
@@ -176,6 +181,17 @@ describe('RoadIncidentNotifications', () => {
       {cache: 'no-store'},
     ));
     expect(notifications).toHaveLength(0);
+  });
+
+  it('does not expose or run notifications unless the query flag is true', async () => {
+    notificationsEnabledMock.mockReturnValue('false');
+    MockNotification.permission = 'granted';
+    vi.stubGlobal('fetch', vi.fn());
+
+    render(<RoadIncidentNotifications/>);
+
+    expect(screen.queryByRole('button', {name: 'Activar avisos'})).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it('refreshes /roads when visible traffic changes are detected', async () => {

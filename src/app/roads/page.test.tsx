@@ -1,4 +1,4 @@
-import {render, screen} from '@testing-library/react';
+import {render, screen, within} from '@testing-library/react';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 import PmvPage from './page';
 import m601FogIncident from '@/lib/dgt/fixtures/etraffic/m601-fog.2026-12-19.json';
@@ -176,6 +176,15 @@ describe('PmvPage', () => {
     expect(incidentHeading.querySelector('[data-testid="dgt-subtype-icon"]')).not.toBeNull();
     expect(panelHeading.firstElementChild?.textContent).toBe('📟');
     expect(cameraHeading.firstElementChild?.textContent).toBe('📹');
+    expect(within(incidentHeading).getByRole('link').getAttribute('href')).toBe(
+      'https://www.google.com/maps/search/?api=1&query=40.81%2C-3.9',
+    );
+    expect(within(panelHeading).getByRole('link').getAttribute('href')).toBe(
+      'https://www.google.com/maps/search/?api=1&query=40.7%2C-3.9',
+    );
+    expect(within(cameraHeading).getByRole('link').getAttribute('href')).toBe(
+      'https://www.google.com/maps/search/?api=1&query=40.8%2C-3.9',
+    );
     expect(screen.getByText('Carril cortado')).toBeTruthy();
     expect(screen.queryByText('N-999')).toBeNull();
     expect(screen.queryByText('Meteorológicos - M-601')).toBeNull();
