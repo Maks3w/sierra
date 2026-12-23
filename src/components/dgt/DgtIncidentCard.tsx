@@ -1,5 +1,6 @@
 import Image from 'next/image';
 import CardTitle from '@/components/CardTitle';
+import RoadLocationMapLink from '@/components/dgt/RoadLocationMapLink';
 import type {SituationRecord} from '@/lib/dgt/etrafficApi';
 
 const DGT_SUBTYPE_ICON_BASE = 'https://etraffic.dgt.es/estaticosEtraffic/Iconografia/iconografiaSubtipoVialidad';
@@ -73,6 +74,34 @@ const getPkRange = (pkIni?: number | null, pkFin?: number | null): string | null
   return `${pkIni}–${pkFin}`;
 };
 
+const getPositions = (value: unknown): Array<[number, number]> => {
+  if (!Array.isArray(value)) return [];
+  if (
+    typeof value[0] === 'number'
+    && Number.isFinite(value[0])
+    && typeof value[1] === 'number'
+    && Number.isFinite(value[1])
+  ) {
+    return [[value[0], value[1]]];
+  }
+
+  return value.flatMap(getPositions);
+};
+
+const getIncidentCoordinates = (geometry: string) => {
+  const parsed: unknown = JSON.parse(geometry);
+  if (typeof parsed !== 'object' || parsed === null || !('coordinates' in parsed)) {
+    return null;
+  }
+
+  const positions = getPositions(parsed.coordinates);
+  const position = positions[Math.floor(positions.length / 2)];
+  if (!position) return null;
+
+  const [longitude, latitude] = position;
+  return {latitude, longitude};
+};
+
 interface DgtIncidentCardProps {
   incident: SituationRecord;
 }
@@ -93,12 +122,20 @@ export default function DgtIncidentCard({incident}: DgtIncidentCardProps) {
     )
     : undefined;
   const pkRange = getPkRange(incident.pkIni, incident.pkFin);
+  const coordinates = getIncidentCoordinates(incident.geometria);
 
   return (
     <article className="bg-gray-800 rounded-lg shadow-md overflow-hidden">
       <CardTitle category="incident" icon={icon}>
-        {incident.causa || 'Incidencia DGT'} - {incident.carretera || 'Carretera no especificada'}
-        {pkRange !== null && ` PK ${pkRange}`}
+        <RoadLocationMapLink
+          road={incident.carretera}
+          kilometerPoint={pkRange}
+          latitude={coordinates?.latitude}
+          longitude={coordinates?.longitude}
+        >
+          {incident.causa || 'Incidencia DGT'} - {incident.carretera || 'Carretera no especificada'}
+          {pkRange !== null && ` PK ${pkRange}`}
+        </RoadLocationMapLink>
       </CardTitle>
       <div className="p-4 text-white">
         {incident.subcausa && <p>{incident.subcausa}</p>}

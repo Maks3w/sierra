@@ -69,6 +69,26 @@ describe('DgtIncidentCard', () => {
     expect(screen.getByText('Fuente: DGT3.0')).toBeTruthy();
   });
 
+  it('links a road and kilometer point to Google Maps', () => {
+    render(
+      <DgtIncidentCard
+        incident={{
+          ...m601FogIncident,
+          carretera: 'M-601',
+          pkIni: 12,
+          pkFin: 12,
+          geometria: '{"type":"Point","coordinates":[-4.1,40.8]}',
+        }}
+      />,
+    );
+
+    const link = screen.getByRole('link', {name: /M-601 PK 12/});
+    expect(link.getAttribute('href')).toBe(
+      'https://www.google.com/maps/search/?api=1&query=40.8%2C-4.1',
+    );
+    expect(link.textContent).toContain(`${m601FogIncident.causa} - M-601 PK 12`);
+  });
+
   it('renders a future cause without assuming optional fields exist', () => {
     const incident: SituationRecord = {
       id: 'future-incident',
@@ -84,6 +104,7 @@ describe('DgtIncidentCard', () => {
     expect(screen.queryByText(/Sentido:/)).toBeNull();
     expect(screen.queryByText(/PK /)).toBeNull();
     expect(screen.queryByText(/2026/)).toBeNull();
+    expect(screen.queryByRole('link')).toBeNull();
   });
 
   it('falls back to the warning icon when no subtype pictogram is mapped', () => {

@@ -3,6 +3,7 @@ import WebcamImage from '@/components/WebcamImage';
 import Section from '@/components/Section';
 import CardTitle from '@/components/CardTitle';
 import DgtIncidentCard from '@/components/dgt/DgtIncidentCard';
+import RoadLocationMapLink from '@/components/dgt/RoadLocationMapLink';
 import {
   filterEquipmentByBounds,
   getCamaras,
@@ -38,7 +39,14 @@ export default async function PmvPage() {
         {panels.map((panel) => (
           <div className="bg-gray-800 rounded-lg shadow-md overflow-hidden" key={panel.idPMV}>
             <CardTitle category="pmv">
-              PMV - {panel.carretera} PK {panel.pk}
+              <RoadLocationMapLink
+                road={panel.carretera}
+                kilometerPoint={panel.pk}
+                latitude={panel.coordY}
+                longitude={panel.coordX}
+              >
+                PMV - {panel.carretera} PK {panel.pk}
+              </RoadLocationMapLink>
             </CardTitle>
             <DgtPmv
               panel={panelData.pmvDatos.find((data) => String(data.idPMV) === String(panel.idPMV))}
@@ -52,7 +60,14 @@ export default async function PmvPage() {
         {cameras.map((camera) => (
           <div className="bg-gray-800 rounded-lg shadow-md overflow-hidden" key={camera.idCamara}>
             <CardTitle category="camera">
-              Cámara - {camera.carretera} PK {camera.pk}
+              <RoadLocationMapLink
+                road={camera.carretera}
+                kilometerPoint={camera.pk}
+                latitude={camera.coordY}
+                longitude={camera.coordX}
+              >
+                Cámara - {camera.carretera} PK {camera.pk}
+              </RoadLocationMapLink>
             </CardTitle>
             <div className="aspect-w-16 aspect-h-9 relative text-center">
               <WebcamImage webcam={{
