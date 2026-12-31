@@ -37,11 +37,16 @@ export async function GET(request: Request) {
   }
 
   const webcam = getAllowedWebcam(requestedUrl);
-  if (!webcam && !isAllowedRoadCamera(requestedUrl)) {
+  let resolvedUrl: string | null = null;
+  if (webcam) {
+    resolvedUrl = webcam.url;
+  } else if (isAllowedRoadCamera(requestedUrl)) {
+    resolvedUrl = new URL(requestedUrl).toString();
+  } else {
     return Response.json({error: 'URL not allowed'}, {status: 403});
   }
 
-  const snapshot = await getCameraSnapshot(webcam?.url ?? requestedUrl, webcam?.headers);
+  const snapshot = await getCameraSnapshot(resolvedUrl, webcam?.headers);
   if (!snapshot) {
     return Response.json({error: 'Unable to load camera snapshot'}, {status: 502});
   }
