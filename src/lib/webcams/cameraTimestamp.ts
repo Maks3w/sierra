@@ -686,7 +686,7 @@ const readTimestampFromImage = async (
     console.warn(`Could not read the timestamp from camera image: ${url}`);
     return null;
   } catch (error) {
-    console.error(`Failed to verify camera timestamp: ${url}`, error);
+    console.error('Failed to verify camera timestamp: %s', url, error);
     return null;
   }
 };
@@ -822,7 +822,7 @@ export const getCameraSnapshot = async (
       lastModified: response.headers.get('last-modified'),
     };
   } catch (error) {
-    console.error(`Failed to fetch camera snapshot: ${url}`, error);
+    console.error('Failed to fetch camera snapshot: %s', url, error);
     return null;
   }
 };
