@@ -15,8 +15,9 @@ const WebcamCard = ({webcam}: WebcamCardProps) => {
           webcam={webcam}
           className="max-w-full h-auto cursor-pointer"
         />
-        <p className="text-center text-sm text-gray-400">Refresh: {webcam.refreshInterval} min,
-          Delay: {webcam.delayTime} min</p>
+        <p className="px-4 py-2 text-center text-sm text-gray-400">
+          Recarga cada {webcam.refreshInterval} min · retraso estimado: {webcam.delayTime} min
+        </p>
       </div>
     </div>
   );

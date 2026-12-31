@@ -9,7 +9,7 @@ interface DgtPmvProps {
 
 export default function DgtPmv({panel, urlBase}: DgtPmvProps) {
   if (!panel || panel.alternancias.length === 0) {
-    return <p>No hay datos del panel.</p>;
+    return <p className="p-4">Este panel no tiene un mensaje activo.</p>;
   }
 
   return (

@@ -14,9 +14,9 @@ const AemetWidget: React.FC<AemetWidgetProps> = ({ locationId }) => {
         src={`https://www.aemet.es/es/eltiempo/prediccion/municipios/mostrarwidget/${locationId}?w=g1p11111010ohmffffffw299z263x4f86d9t95b6e9r0s8n2`}
         frameBorder="0"
         scrolling="no"
-        title="AEMET Weather Widget"
+        title="Widget meteorológico de AEMET"
       ></iframe>
-      <p className="text-center text-sm text-gray-400">AEMET Weather Information</p>
+      <p className="text-center text-sm text-gray-400">Información meteorológica de AEMET</p>
     </div>
   );
 };

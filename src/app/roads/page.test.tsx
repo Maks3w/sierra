@@ -8,11 +8,13 @@ const {
   getFilteredDataMock,
   getPMVDatosMock,
   getPMVsMock,
+  isUnavailableMock,
 } = vi.hoisted(() => ({
   getCamarasMock: vi.fn(),
   getFilteredDataMock: vi.fn(),
   getPMVDatosMock: vi.fn(),
   getPMVsMock: vi.fn(),
+  isUnavailableMock: vi.fn((url: string) => url.includes('camera-down')),
 }));
 
 vi.mock(import('@/lib/dgt/etrafficApi'), async (importOriginal) => {
@@ -25,6 +27,15 @@ vi.mock(import('@/lib/dgt/etrafficApi'), async (importOriginal) => {
     getPMVs: getPMVsMock,
   };
 });
+
+vi.mock('@/lib/webcams/availability', () => ({
+  splitByAvailability: async (items: unknown[], getUrl: (item: unknown) => string) => ({
+    available: items.filter((item) => !isUnavailableMock(getUrl(item))),
+    unavailable: items.filter((item) => isUnavailableMock(getUrl(item))),
+  }),
+}));
+
+vi.mock('@/components/AutoRefresh', () => ({default: () => null}));
 
 vi.mock('@/components/dgt/DgtPmv', () => ({
   default: ({panel}: {panel?: {idPMV: string | number}}) => (
@@ -162,7 +173,11 @@ describe('PmvPage', () => {
     getPMVDatosMock.mockResolvedValue({
       pmvDatos: [
         {idPMV: 123, fechahora: '2026-12-17T09:00:00Z', alternancias: []},
-        {idPMV: 'panel-1', fechahora: '2026-12-17T09:00:00Z', alternancias: []},
+        {
+          idPMV: 'panel-1',
+          fechahora: '2026-12-17T09:00:00Z',
+          alternancias: [{alternancia: '1', graficos: [], textos: [{texto: 'NIEVE', subpanel: 2}]}],
+        },
       ],
       urlBase: 'https://etraffic.dgt.es/estaticosEtraffic/Iconografia/pictogramas',
     });
@@ -194,6 +209,77 @@ describe('PmvPage', () => {
     expect(screen.getByTestId('webcam').textContent).toBe(
       'M-607|https://etraffic.dgt.es/camarasEtraffic/camera-1.jpg',
     );
+  });
+
+  it('links each camera image to the enlarged view', async () => {
+    getCamarasMock.mockResolvedValue({
+      camaras: [{idCamara: '1016', carretera: 'M-607', pk: 50.4, coordX: -3.9, coordY: 40.8, sentido: '-'}],
+      urlBase: 'https://etraffic.dgt.es/camarasEtraffic/',
+    });
+
+    render(await PmvPage());
+
+    expect(screen.getByRole('link', {name: 'Ampliar cámara M-607 PK 50.4'}).getAttribute('href'))
+      .toBe('/roads/carousel?camera=1016');
+  });
+
+  it('groups panels without a message and unavailable cameras in one summary', async () => {
+    const position = {coordX: -3.9, coordY: 40.8, sentido: '-'};
+    getCamarasMock.mockResolvedValue({
+      camaras: [{idCamara: 'camera-down', carretera: 'M-601', pk: 12.7, ...position}],
+      urlBase: 'https://etraffic.dgt.es/camarasEtraffic/',
+    });
+    getPMVsMock.mockResolvedValue([
+      {idPMV: 1, carretera: 'M-601', pk: 10.8, ...position},
+      {idPMV: 2, carretera: 'M-614', pk: 1.25, ...position},
+    ]);
+    getPMVDatosMock.mockResolvedValue({
+      pmvDatos: [{
+        idPMV: 2,
+        fechahora: '',
+        alternancias: [{
+          alternancia: '1',
+          graficos: [{pictograma: '0', subpanel: 1}],
+          textos: [{texto: 'XXXXXXXXXXXX', subpanel: 2}],
+        }],
+      }],
+      urlBase: '',
+    });
+
+    render(await PmvPage());
+
+    const summary = screen.getByText('2 paneles sin mensaje · 1 cámara no disponible');
+    const group = summary.closest('details')!;
+    expect(group.open).toBe(false);
+    expect(within(group).getAllByRole('listitem', {hidden: true}).map(({textContent}) => textContent))
+      .toEqual(['PMV - M-601 PK 10.8', 'PMV - M-614 PK 1.25', 'Cámara - M-601 PK 12.7']);
+    expect(screen.queryByTestId('dgt-pmv')).toBeNull();
+    expect(screen.queryByTestId('webcam')).toBeNull();
+  });
+
+  it('says when there are no incidents', async () => {
+    render(await PmvPage());
+
+    expect(screen.getByText('Sin incidencias.')).toBeTruthy();
+    expect(screen.getByText(/^Consulta realizada a las/)).toBeTruthy();
+  });
+
+  it('keeps the other sections when some DGT requests fail', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    getFilteredDataMock.mockRejectedValue(new Error('timeout'));
+    getPMVDatosMock.mockRejectedValue(new Error('timeout'));
+    getCamarasMock.mockResolvedValue({
+      camaras: [{idCamara: 'ok', carretera: 'M-601', pk: 1, coordX: -3.9, coordY: 40.8, sentido: '-'}],
+      urlBase: 'https://etraffic.dgt.es/camarasEtraffic/',
+    });
+
+    render(await PmvPage());
+
+    expect(screen.getByText('No se han podido cargar las incidencias.')).toBeTruthy();
+    expect(screen.queryByText('Sin incidencias.')).toBeNull();
+    expect(screen.getByText('No se han podido cargar los paneles.')).toBeTruthy();
+    expect(screen.queryByText(/sin mensaje/)).toBeNull();
+    expect(screen.getByTestId('webcam')).toBeTruthy();
   });
 
   it('renders the DGT M-601 fog incident from its feed fixture', async () => {

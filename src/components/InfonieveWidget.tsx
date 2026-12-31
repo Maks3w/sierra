@@ -11,7 +11,7 @@ const InfonieveWidget = ({estacion}: InfonieveWidgetProps) => {
       width="300"
       height="220"
       style={{border: 'none'}}
-      title="Infonieve Widget"
+      title="Información de nieve de Infonieve"
     ></iframe>
   );
 };

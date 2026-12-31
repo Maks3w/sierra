@@ -17,7 +17,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Navacerrada tracker",
+  title: "Navacerrada | Información de carreteras y montaña",
 };
 
 export default function RootLayout({
@@ -26,7 +26,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="es">
     <body
       className={`${geistSans.variable} ${geistMono.variable} antialiased`}
     >

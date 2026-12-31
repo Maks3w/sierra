@@ -3,7 +3,7 @@
 import {Carousel as ResponsiveCarousel} from 'react-responsive-carousel';
 import 'react-responsive-carousel/lib/styles/carousel.min.css';
 import styles from './Carousel.module.css';
-import {useEffect, useRef} from 'react';
+import {useRef, useState} from 'react';
 import WebcamImage from './WebcamImage';
 import screenfull from 'screenfull';
 import {Webcam} from "@/types/Places";
@@ -16,12 +16,18 @@ interface Props {
 
 const Carousel = ({webcams, initialIndex, onClose}: Props) => {
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (screenfull.isEnabled) {
-      // @ts-expect-error type assertion
-      screenfull.request(ref.current);
+  const [fullscreenError, setFullscreenError] = useState(false);
+
+  const requestFullscreen = async () => {
+    if (!ref.current || !screenfull.isEnabled) return;
+
+    try {
+      await screenfull.request(ref.current);
+      setFullscreenError(false);
+    } catch {
+      setFullscreenError(true);
     }
-  }, [ref]);
+  };
 
   return (
     <div ref={ref} className="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50">
@@ -33,7 +39,21 @@ const Carousel = ({webcams, initialIndex, onClose}: Props) => {
           </div>
         ))}
       </ResponsiveCarousel>
+      {screenfull.isEnabled && (
+        <button
+          className="absolute top-2 left-2 text-white"
+          onClick={requestFullscreen}
+          type="button"
+        >
+          Pantalla completa
+        </button>
+      )}
       <button className="absolute top-2 right-2 text-white text-2xl" onClick={onClose}>&times;</button>
+      {fullscreenError && (
+        <p role="status" className="absolute bottom-2 left-2 right-2 text-center text-sm text-white">
+          El navegador no ha permitido activar la pantalla completa.
+        </p>
+      )}
     </div>
   );
 };

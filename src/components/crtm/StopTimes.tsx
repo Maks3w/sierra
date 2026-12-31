@@ -34,7 +34,7 @@ export default async function StopTimes({stopId}: StopTimesProps) {
   }
 
   if (loadFailed) {
-    return <div>Error fetching stop times. Please try again later.</div>;
+    return <p role="alert">No se pudieron cargar los horarios de esta parada.</p>;
   }
 
   return (
@@ -45,7 +45,10 @@ export default async function StopTimes({stopId}: StopTimesProps) {
         </div>
       ))}
       {times.length === 0 && (
-        <div>No hay tiempos de paso para las lineas {lineNames.join(', ')}</div>
+        <p role="status">
+          No hay horarios de paso disponibles en este momento
+          {lineNames.length > 0 && ` para la${lineNames.length === 1 ? '' : 's'} línea${lineNames.length === 1 ? '' : 's'} ${lineNames.join(', ')}`}.
+        </p>
       )}
     </div>
   );

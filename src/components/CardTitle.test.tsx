@@ -15,7 +15,7 @@ describe('CardTitle', () => {
   ] as const)('renders the %s icon before its accessible title', (category, icon) => {
     render(<CardTitle category={category}>Card name</CardTitle>);
 
-    const heading = screen.getByRole('heading', {name: 'Card name', level: 2});
+    const heading = screen.getByRole('heading', {name: 'Card name', level: 3});
     const iconElement = heading.firstElementChild;
 
     expect(iconElement?.getAttribute('aria-hidden')).toBe('true');

@@ -11,7 +11,7 @@ function CarouselParams() {
   const index = searchParams.get('index');
   const selectedPlace = places.find(p => p.name === place);
   if (!selectedPlace) {
-    return <p>Place not found</p>;
+    return <p role="alert">No se encontró la localidad solicitada.</p>;
   }
   const webcams = selectedPlace.webcams;
   const initialIndex = Number(index);
@@ -29,7 +29,7 @@ function CarouselParams() {
 
 export default function CarouselPage() {
   return (
-    <Suspense fallback={<div>Loading...</div>}>
+    <Suspense fallback={<p role="status">Cargando cámaras…</p>}>
       <CarouselParams/>
     </Suspense>
   );

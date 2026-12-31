@@ -23,8 +23,10 @@ vi.mock('@/config/placesConfig', () => ({
   }],
 }));
 
-vi.mock('@/components/WebcamImage', () => ({
-  default: ({webcam}: {webcam: {name: string}}) => <div>{webcam.name}</div>,
+// Async server component with its own test.
+vi.mock('@/components/PlaceWebcams', () => ({
+  default: () => null,
+  PlaceWebcamsFallback: () => null,
 }));
 
 vi.mock('@/components/InfonieveWidget', () => ({
@@ -44,12 +46,11 @@ describe('PlacePage', () => {
     render(await Home({params: Promise.resolve({placeName: 'Test Place'})}));
 
     const expectedIcons = [
-      ['Test camera', '📹'],
       ['Estación de esquí', '⛷️'],
       ['Redes Sociales', '💬'],
       ['Aemet', '🌦️'],
-      ['bus - up - Stop: bus-stop', '🚌'],
-      ['train - both - Stop: train-stop', '🚆'],
+      ['Autobús · Subida · Parada bus-stop', '🚌'],
+      ['Tren · Ambos sentidos · Parada train-stop', '🚆'],
     ];
 
     expectedIcons.forEach(([title, icon]) => {

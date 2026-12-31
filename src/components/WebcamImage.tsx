@@ -9,7 +9,7 @@ interface WebcamImageProps {
   className?: string,
 }
 
-const generateUrl = (webcam: Webcam, timestamp?: number) => {
+const generateUrl = (webcam: Pick<Webcam, 'url' | 'needsProxy'>, timestamp?: number) => {
   const url = timestamp === undefined ? webcam.url : `${webcam.url}?${timestamp}`;
 
   if (webcam.needsProxy) {
@@ -22,23 +22,24 @@ const generateUrl = (webcam: Webcam, timestamp?: number) => {
 
 const WebcamImage = ({webcam, className}: WebcamImageProps) => {
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState(false);
   const [imageUrl, setImageUrl] = useState(() => generateUrl(webcam));
-  const refreshInterval = webcam.refreshInterval;
+  // Primitives keep the timer stable when a page refresh passes an equal but new webcam object.
+  const {url, needsProxy, refreshInterval} = webcam;
 
   const refreshHandler = useCallback(() => {
     setLoading(true);
-    setImageUrl(generateUrl(webcam, Date.now()));
-  }, [webcam]);
+    setImageUrl(generateUrl({url, needsProxy}, Date.now()));
+  }, [url, needsProxy]);
 
   const handleImageLoad = () => {
     setLoading(false);
-    setError(null);
+    setError(false);
   };
 
   const handleImageError = () => {
     setLoading(false);
-    setError('Failed to load image');
+    setError(true);
   };
 
   useEffect(() => {
@@ -70,7 +71,7 @@ const WebcamImage = ({webcam, className}: WebcamImageProps) => {
           onError={handleImageError}
           unoptimized
         />
-        {error && <p className="text-center text-red-500">{error}</p>}
+        {error && <p role="alert" className="text-center text-red-300">No se pudo cargar la imagen de esta cámara.</p>}
       </>
     </div>
   );

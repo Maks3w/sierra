@@ -70,7 +70,22 @@ describe('WebcamImage', () => {
 
     fireEvent.error(image)
     const component = screen.getByTestId("webcam-image");
+    expect(screen.getByRole('alert').textContent).toBe('No se pudo cargar la imagen de esta cámara.');
     expect(component).toMatchSnapshot();
+  });
+
+  it('does not reload the image when a refresh passes an equal webcam', () => {
+    const {rerender} = renderWithInitialRefresh(mockWebcam);
+    const image = screen.getByRole('img') as HTMLImageElement;
+    const initialSrc = image.src;
+
+    act(() => vi.advanceTimersByTime(30_000));
+    rerender(<WebcamImage webcam={{...mockWebcam}} />);
+    act(() => vi.advanceTimersByTime(1000));
+    expect(image.src).toBe(initialSrc);
+
+    act(() => vi.advanceTimersByTime(30_000));
+    expect(image.src).not.toBe(initialSrc);
   });
 
   it('generates direct URL when needsProxy is false', () => {

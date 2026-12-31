@@ -193,7 +193,7 @@ const places: Place[] = [
       },
       {
         type: 'Aemet',
-        value: 'madrid-id28079',
+        value: 'navacerrada-id28093',
       },
     ],
   },

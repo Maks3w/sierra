@@ -1,12 +1,15 @@
 import {
   filterEquipmentByBounds,
   filterSituationsByBounds,
+  getCamaras,
   getFilteredData,
   getPMVs,
   type SituationRecord,
   type PMVData,
+  type TrafficCamera,
   type TrafficPanel,
 } from './etrafficApi';
+import type {Webcam} from '@/types/Places';
 
 export const ROAD_ROUTES = [
   'CL-601',
@@ -37,6 +40,29 @@ export const getRoadPanels = async (): Promise<TrafficPanel[]> => {
 
   return filterEquipmentByBounds(panels, ROAD_VIEW_BOUNDS)
     .filter((panel) => ROAD_ROUTES.includes(panel.carretera));
+};
+
+export interface RoadCamera {
+  camera: TrafficCamera;
+  webcam: Webcam;
+}
+
+export const getRoadCameras = async (): Promise<RoadCamera[]> => {
+  const {camaras, urlBase} = await getCamaras();
+
+  return filterEquipmentByBounds(camaras, ROAD_VIEW_BOUNDS)
+    .filter((camera) => ROAD_ROUTES.includes(camera.carretera))
+    .map((camera) => ({
+      camera,
+      webcam: {
+        name: camera.carretera,
+        providerName: 'DGT',
+        providerImage: `${camera.carretera} PK ${camera.pk}`,
+        refreshInterval: 5,
+        delayTime: 10,
+        url: new URL(`${camera.idCamara}.jpg`, urlBase).toString(),
+      },
+    }));
 };
 
 export interface RoadTrafficSnapshotItem {
@@ -76,6 +102,24 @@ const isVisiblePictogram = (pictogram?: string): string | null => (
   pictogram && pictogram !== '0' && !pictogram.includes('--') ? pictogram : null
 );
 
+const getDisplayedAlternations = (data?: PMVData) => data?.alternancias.map((alternation) => ({
+  leftPictogram: isVisiblePictogram(
+    alternation.graficos.find((graphic) => graphic.subpanel === 1)?.pictograma,
+  ),
+  message: alternation.textos
+    .find((text) => text.subpanel === 2)
+    ?.texto.replaceAll('XXXXXXXXXXXX', '').trim() ?? '',
+  rightPictogram: isVisiblePictogram(
+    alternation.graficos.find((graphic) => graphic.subpanel === 3)?.pictograma,
+  ),
+})) ?? [];
+
+export const hasPanelContent = (data?: PMVData): boolean => (
+  getDisplayedAlternations(data).some(({leftPictogram, message, rightPictogram}) => (
+    Boolean(leftPictogram || message || rightPictogram)
+  ))
+);
+
 export const buildRoadTrafficSnapshot = (
   incidents: SituationRecord[],
   panels: TrafficPanel[],
@@ -111,17 +155,7 @@ export const buildRoadTrafficSnapshot = (
   }),
   ...panels.map((panel) => {
     const data = panelData.find((item) => String(item.idPMV) === String(panel.idPMV));
-    const displayedAlternations = data?.alternancias.map((alternation) => ({
-      leftPictogram: isVisiblePictogram(
-        alternation.graficos.find((graphic) => graphic.subpanel === 1)?.pictograma,
-      ),
-      message: alternation.textos
-        .find((text) => text.subpanel === 2)
-        ?.texto.replaceAll('XXXXXXXXXXXX', '').trim() ?? '',
-      rightPictogram: isVisiblePictogram(
-        alternation.graficos.find((graphic) => graphic.subpanel === 3)?.pictograma,
-      ),
-    })) ?? [];
+    const displayedAlternations = getDisplayedAlternations(data);
     const details = displayedAlternations
       .map(({message}) => message)
       .filter(Boolean)

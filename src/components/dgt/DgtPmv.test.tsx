@@ -56,6 +56,6 @@ describe('DgtPmv', () => {
   it('renders a message when panel data is missing', () => {
     render(<DgtPmv urlBase="https://etraffic.dgt.es/estaticosEtraffic/Iconografia/pictogramas"/>);
 
-    expect(screen.getByText('No hay datos del panel.')).toBeTruthy();
+    expect(screen.getByText('Este panel no tiene un mensaje activo.')).toBeTruthy();
   });
 });
