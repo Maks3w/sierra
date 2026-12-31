@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`WebcamImage > handles image error 1`] = `
+exports[`WebcamImage > handles image error after receiving the snapshot 1`] = `
 <div
   data-testid="webcam-image"
 >
@@ -10,7 +10,7 @@ exports[`WebcamImage > handles image error 1`] = `
     decoding="async"
     height="600"
     loading="lazy"
-    src="https://example.com/webcam.jpg?1672531200000"
+    src="blob:camera-snapshot-1"
     style=""
     width="800"
   />
@@ -18,7 +18,7 @@ exports[`WebcamImage > handles image error 1`] = `
     class="text-center text-red-300"
     role="alert"
   >
-    No se pudo cargar la imagen de esta cámara.
+    No se pudo cargar la imagen de esta cámara. Motivo: el navegador no ha podido descargarla o interpretarla.
   </p>
 </div>
 `;
@@ -35,15 +35,5 @@ exports[`WebcamImage > shows loading state initially 1`] = `
       class="loader"
     />
   </div>
-  <img
-    alt="Test Provider - My image"
-    data-nimg="1"
-    decoding="async"
-    height="600"
-    loading="lazy"
-    src="https://example.com/webcam.jpg?1672531200000"
-    style="color: transparent;"
-    width="800"
-  />
 </div>
 `;

@@ -1,0 +1,181 @@
+import {createElement, type ImgHTMLAttributes} from 'react';
+import {fireEvent, render, screen} from '@testing-library/react';
+import {beforeEach, expect, it, vi} from 'vitest';
+import WeatherImageCard, {WeatherImageCardFallback} from './WeatherImageCard';
+import UnavailableItems from './UnavailableItems';
+import {UnavailableResourcesProvider} from './UnavailableResources';
+import {getWeatherImageFreshness} from '@/lib/weather/weatherFreshness';
+import type {Weather} from '@/types/Places';
+
+vi.mock('next/image', () => ({
+  default: ({unoptimized: _unoptimized, ...props}: ImgHTMLAttributes<HTMLImageElement> & {unoptimized?: boolean}) => (
+    createElement('img', props)
+  ),
+}));
+
+vi.mock('@/lib/weather/weatherFreshness', () => ({
+  getWeatherImageFreshness: vi.fn(),
+}));
+
+const weather: Weather = {
+  type: 'Temperatura',
+  value: 'https://meteocercedilla.com/estacion/heatchillcomp.png',
+  needsProxy: true,
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+it('keeps a Cotos image visible and reports a warning between one and twelve hours', async () => {
+  vi.mocked(getWeatherImageFreshness).mockResolvedValue({
+    status: 'warning',
+    ageMinutes: 60,
+    capturedAt: 1_798_742_400_000 - 60 * 60_000,
+    captureSource: 'ocr',
+    classification: 'assessed',
+    uncertaintyReason: null,
+    ocrReading: '31/12/2026 16:00:00',
+    ocrTime: null,
+    checkedAt: 1_798_742_400_000,
+    freshUntilMinutes: 59,
+    hideAfterMinutes: 721,
+  });
+
+  render(await WeatherImageCard({weather, placeName: 'Cotos'}));
+
+  const image = screen.getByRole('img', {name: 'Temperatura'});
+  expect(image.getAttribute('src')).toContain(encodeURIComponent(`${weather.value}?t=1798742400000`));
+  expect(screen.getByText('Antigua')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', {name: /Antigua/}));
+  expect(screen.getByText('Hace 60 min')).toBeTruthy();
+});
+
+it('keeps a frozen image visible but marks it stale', async () => {
+  vi.mocked(getWeatherImageFreshness).mockResolvedValue({
+    status: 'frozen',
+    ageMinutes: 61,
+    capturedAt: 1_798_742_400_000 - 61 * 60_000,
+    captureSource: 'ocr',
+    classification: 'assessed',
+    uncertaintyReason: null,
+    ocrReading: '31/12/2026 15:59:00',
+    ocrTime: null,
+    checkedAt: 1_798_742_400_000,
+    freshUntilMinutes: 59,
+    hideAfterMinutes: 60,
+  });
+
+  render(await WeatherImageCard({weather, placeName: 'Navacerrada'}));
+
+  expect(screen.getByRole('img', {name: 'Temperatura'})).toBeTruthy();
+  expect(screen.getByRole('button', {name: /Antigua/})).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', {name: /Antigua/}));
+  expect(screen.getByText('Hace 61 min')).toBeTruthy();
+});
+
+it('keeps the image visible when its age cannot be determined', async () => {
+  vi.mocked(getWeatherImageFreshness).mockResolvedValue({
+    status: 'unknown',
+    ageMinutes: null,
+    capturedAt: null,
+    captureSource: null,
+    classification: 'assessed',
+    uncertaintyReason: null,
+    ocrReading: null,
+    ocrTime: null,
+    checkedAt: 1_798_742_400_000,
+    freshUntilMinutes: 59,
+    hideAfterMinutes: 721,
+  });
+
+  const card = await WeatherImageCard({weather, placeName: 'Cotos'});
+  render(
+    <UnavailableResourcesProvider>
+      <UnavailableItems/>
+      {card}
+    </UnavailableResourcesProvider>,
+  );
+
+  expect(screen.getByRole('img', {name: 'Temperatura'})).toBeTruthy();
+  expect(screen.queryByText(/recurso no disponible/)).toBeNull();
+  fireEvent.click(screen.getByRole('button', {name: /Sin verificar/}));
+  expect(screen.getAllByText('No disponible')).toHaveLength(4);
+});
+
+it('shows uncertain weather OCR without marking the image fresh or frozen', async () => {
+  vi.mocked(getWeatherImageFreshness).mockResolvedValue({
+    status: 'unknown',
+    ageMinutes: null,
+    capturedAt: Date.parse('2020-12-31T15:20:00.000Z'),
+    captureSource: 'ocr',
+    classification: 'uncertain',
+    uncertaintyReason: 'single-component',
+    ocrReading: '31/12/2020 16:20:00',
+    ocrTime: null,
+    checkedAt: 1_798_742_400_000,
+    freshUntilMinutes: 59,
+    hideAfterMinutes: 60,
+  });
+  const card = await WeatherImageCard({weather, placeName: 'Navacerrada'});
+  const {container} = render(
+    <UnavailableResourcesProvider>
+      <UnavailableItems/>
+      {card}
+    </UnavailableResourcesProvider>,
+  );
+
+  expect(screen.getByRole('img', {name: 'Temperatura'})).toBeTruthy();
+  expect(screen.getByRole('button', {
+    name: 'Pos. antigua. Posiblemente desactualizada. Consultar detalles.',
+  })).toBeTruthy();
+  expect((container.querySelector('div.bg-gray-800') as HTMLDivElement).hidden).toBe(false);
+  fireEvent.click(screen.getByRole('button', {name: /Pos\. antigua/}));
+  expect(screen.getByText('31/12/2020 16:20:00 (OCR)')).toBeTruthy();
+  expect(screen.getByText('Antigüedad no verificada')).toBeTruthy();
+  expect(screen.queryByText(/recurso no disponible/)).toBeNull();
+});
+
+it('shows weather imagery with a verification indicator while OCR is pending', () => {
+  render(<WeatherImageCardFallback weather={weather}/>);
+
+  expect(screen.getByRole('img', {name: 'Temperatura'})).toBeTruthy();
+  expect(screen.getByText('Verificando…')).toBeTruthy();
+});
+
+it('moves a failed weather image to unavailable resources and removes it after recovery', async () => {
+  vi.mocked(getWeatherImageFreshness).mockResolvedValue({
+    status: 'fresh',
+    ageMinutes: 5,
+    capturedAt: 1_798_742_400_000 - 5 * 60_000,
+    captureSource: 'ocr',
+    classification: 'assessed',
+    uncertaintyReason: null,
+    ocrReading: '31/12/2026 16:55:00',
+    ocrTime: null,
+    checkedAt: 1_798_742_400_000,
+    freshUntilMinutes: 59,
+    hideAfterMinutes: 60,
+  });
+  const card = await WeatherImageCard({weather, placeName: 'Cotos'});
+  const {container} = render(
+    <UnavailableResourcesProvider>
+      <UnavailableItems/>
+      {card}
+    </UnavailableResourcesProvider>,
+  );
+  const cardElement = container.querySelector('div.bg-gray-800') as HTMLDivElement;
+  const image = container.querySelector('img')!;
+
+  fireEvent.error(image);
+
+  expect(cardElement.hidden).toBe(true);
+  expect(screen.getByText('1 recurso no disponible')).toBeTruthy();
+  fireEvent.click(screen.getByText('1 recurso no disponible'));
+  expect(screen.getByText('Motivo: El navegador no pudo descargar o interpretar la imagen de Temperatura.')).toBeTruthy();
+
+  fireEvent.load(image);
+
+  expect(cardElement.hidden).toBe(false);
+  expect(screen.queryByText('1 recurso no disponible')).toBeNull();
+});

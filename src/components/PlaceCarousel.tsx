@@ -6,14 +6,12 @@ import type {Webcam} from '@/types/Places';
 
 interface PlaceCarouselProps {
   webcams: Webcam[];
-  ageMinutes: (number | null)[];
   initialIndex: number;
   placeName: string;
 }
 
 export default function PlaceCarousel({
   webcams,
-  ageMinutes,
   initialIndex,
   placeName,
 }: PlaceCarouselProps) {
@@ -22,7 +20,6 @@ export default function PlaceCarousel({
   return (
     <Carousel
       webcams={webcams}
-      ageMinutes={ageMinutes}
       initialIndex={initialIndex}
       onClose={() => router.push(`/${placeName}`)}
     />

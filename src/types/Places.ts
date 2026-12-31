@@ -1,3 +1,9 @@
+export type CameraTimestampCategory =
+    | "dgt_bottom_right"
+    | "valdesqui_top_timestamp"
+    | "meteocercedilla_top_left"
+    | "meteosierra_top_right";
+
 export interface Webcam {
     name: string;
     providerName: string;
@@ -5,6 +11,8 @@ export interface Webcam {
     refreshInterval: number;
     delayTime: number;
     url: string;
+    timestampCategory?: CameraTimestampCategory;
+    unavailableReason?: string;
     needsProxy?: boolean;
     headers?: Record<string, string>;
 }

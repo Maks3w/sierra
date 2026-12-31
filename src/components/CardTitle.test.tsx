@@ -21,4 +21,25 @@ describe('CardTitle', () => {
     expect(iconElement?.getAttribute('aria-hidden')).toBe('true');
     expect(iconElement?.textContent).toBe(icon);
   });
+
+  it.each([
+    'Cámara - CL-601 PK 10.8',
+    'Cámara - CL-601 PK 10.8 con un nombre de título largo que debe poder envolver',
+  ])('keeps the title %s and trailing status in a compact wrapping header', (title) => {
+    render(
+      <CardTitle category="camera" trailing={<span role="status">Verificando…</span>}>
+        {title}
+      </CardTitle>,
+    );
+
+    const heading = screen.getByRole('heading', {name: title, level: 3});
+    const header = heading.parentElement;
+    const titleText = heading.lastElementChild;
+
+    expect(header?.classList.contains('px-4')).toBe(true);
+    expect(header?.classList.contains('py-2')).toBe(true);
+    expect(header?.classList.contains('p-4')).toBe(false);
+    expect(titleText?.classList.contains('break-words')).toBe(true);
+    expect(screen.getByRole('status').textContent).toBe('Verificando…');
+  });
 });

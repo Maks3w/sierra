@@ -1,6 +1,5 @@
 import PlaceCarousel from '@/components/PlaceCarousel';
 import places from '@/config/placesConfig';
-import {getCameraAgeMinutes} from '@/lib/webcams/cameraTimestamp';
 
 export default async function CarouselPage({searchParams}: {
   searchParams: Promise<{
@@ -16,14 +15,10 @@ export default async function CarouselPage({searchParams}: {
     return <p role="alert">No se encontró la localidad solicitada.</p>;
   }
   const webcams = selectedPlace.webcams;
-  const ageMinutes = await Promise.all(webcams.map((webcam) => (
-    getCameraAgeMinutes(webcam.url, webcam.headers)
-  )));
 
   return (
     <PlaceCarousel
       webcams={webcams}
-      ageMinutes={ageMinutes}
       initialIndex={Number(index ?? 0)}
       placeName={selectedPlace.name}
     />

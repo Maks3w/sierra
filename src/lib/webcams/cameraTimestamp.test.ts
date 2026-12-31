@@ -1,8 +1,12 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {
+  getCameraFreshness,
   getCameraAgeMinutes,
+  isDgtUnavailablePlaceholderText,
   isCameraTimestampRecent,
+  parseCameraTimeOnlyTimestamp,
   parseCameraTimestamp,
+  supportsCameraTimestamp,
 } from './cameraTimestamp';
 
 afterEach(() => {
@@ -32,9 +36,114 @@ describe('camera timestamps', () => {
       .toEqual(new Date('2026-12-31T11:05:00.000Z'));
   });
 
+  it('parses complete Valdesquí camera headers', () => {
+    expect(parseCameraTimestamp('PARKING - 2026-12-31 16:12:26'))
+      .toEqual(new Date('2026-12-31T15:12:26.000Z'));
+    expect(parseCameraTimestamp('COTA 1800 - 2026-12-31 16:15:04'))
+      .toEqual(new Date('2026-12-31T15:15:04.000Z'));
+  });
+
+  it('parses timestamps in an explicitly configured time zone', () => {
+    expect(parseCameraTimestamp('31-12-2026 13:00', 'UTC'))
+      .toEqual(new Date('2026-12-31T13:00:00.000Z'));
+  });
+
+  it('rejects nonexistent local times and accepts an ambiguous DST time', () => {
+    expect(parseCameraTimestamp('29/03/2026 02:30:00', 'Europe/Madrid')).toBeNull();
+    expect(parseCameraTimestamp('25/10/2026 02:30:00', 'Europe/Madrid'))
+      .toEqual(new Date('2026-10-25T01:30:00.000Z'));
+  });
+
+  it('recovers a DMY date when OCR mistakes a slash for a digit', () => {
+    expect(parseCameraTimestamp('31712-2026 15:12:04'))
+      .toEqual(new Date('2026-12-31T14:12:04.000Z'));
+  });
+
+  it('rejects a timestamp when OCR leaves trailing seconds outside the match', () => {
+    expect(parseCameraTimestamp('31-12-2026 1 17:34:30')).toBeNull();
+  });
+
+  it('rejects second-less timestamps followed by stray OCR digits', () => {
+    expect(parseCameraTimestamp('31212-2026 17: 48 14 40 56: : : 48')).toBeNull();
+    expect(parseCameraTimestamp('- / 0\n1412-2020 117 8:\n:\n/ 7')).toBeNull();
+    expect(parseCameraTimestamp('31/12/2026 11:57 THU'))
+      .toEqual(new Date('2026-12-31T10:57:00.000Z'));
+    expect(parseCameraTimestamp('2026-12-31 12:05'))
+      .toEqual(new Date('2026-12-31T11:05:00.000Z'));
+  });
+
+  it('handles leap years, midnight rollovers, and DST edges accurately', () => {
+    expect(parseCameraTimestamp('29/02/2020 12:00:00', 'Europe/Madrid'))
+      .toEqual(new Date('2020-02-29T11:00:00.000Z'));
+    expect(parseCameraTimestamp('29/02/2021 12:00:00', 'Europe/Madrid')).toBeNull();
+    expect(parseCameraTimestamp('31/12/2026 23:59:59', 'Europe/Madrid'))
+      .toEqual(new Date('2026-12-31T22:59:59.000Z'));
+    expect(parseCameraTimestamp('01/01/2027 00:00:01', 'Europe/Madrid'))
+      .toEqual(new Date('2026-12-31T23:00:01.000Z'));
+    expect(parseCameraTimestamp('29/03/2026 01:59:59', 'Europe/Madrid'))
+      .toEqual(new Date('2026-03-29T00:59:59.000Z'));
+    expect(parseCameraTimestamp('29/03/2026 03:00:00', 'Europe/Madrid'))
+      .toEqual(new Date('2026-03-29T01:00:00.000Z'));
+  });
+
+  it('keeps the date and minute when OCR misreads the seconds', () => {
+    expect(parseCameraTimestamp('31-12-2026 14:49:99'))
+      .toEqual(new Date('2026-12-31T13:49:00.000Z'));
+  });
+
+  it('resolves a time-only Valdesqui stamp to the nearest local date', () => {
+    const now = new Date('2026-12-31T13:40:00.000Z');
+    const timestamp = parseCameraTimeOnlyTimestamp('14: 35:09', undefined, now);
+
+    expect(timestamp).toEqual(new Date('2026-12-31T13:35:09.000Z'));
+    expect(isCameraTimestampRecent(timestamp!, now)).toBe(true);
+  });
+
+  it('resolves time-only stamps across midnight', () => {
+    expect(parseCameraTimeOnlyTimestamp(
+      '23:59:00',
+      undefined,
+      new Date('2027-01-01T00:01:00.000Z'),
+    )).toEqual(new Date('2026-12-31T22:59:00.000Z'));
+  });
+
+  it('finds the time within an OCR line containing other text', () => {
+    expect(parseCameraTimeOnlyTimestamp(
+      'COTA 1800 - 2026-12-31 14: 50:05',
+      undefined,
+      new Date('2026-12-31T13:55:00.000Z'),
+    )).toEqual(new Date('2026-12-31T13:50:05.000Z'));
+  });
+
   it('rejects invalid or unreadable timestamps', () => {
     expect(parseCameraTimestamp('')).toBeNull();
     expect(parseCameraTimestamp('31/02/2026 11:57:02')).toBeNull();
+    expect(parseCameraTimeOnlyTimestamp('25:80:00')).toBeNull();
+    expect(parseCameraTimeOnlyTimestamp('17:30:12:34')).toBeNull();
+  });
+
+  it('recognizes the DGT image-unavailable placeholder from OCR text', () => {
+    expect(isDgtUnavailablePlaceholderText('IMAGEN\nNODISPONIBLE')).toBe(true);
+    expect(isDgtUnavailablePlaceholderText('Imágen: no disponible')).toBe(true);
+    expect(isDgtUnavailablePlaceholderText('M-601 PK 12.5')).toBe(false);
+  });
+
+  it('resolves camera timestamp profiles by provider category', () => {
+    expect(supportsCameraTimestamp(new URL(
+      'https://meteosierra.com/cams/telegrafo/webcam.jpg',
+    ))).toBe(true);
+    expect(supportsCameraTimestamp(new URL(
+      'https://etraffic.dgt.es/camarasEtraffic/161042.jpg',
+    ))).toBe(true);
+    expect(supportsCameraTimestamp(new URL(
+      'https://valdesqui.es/~cam/parkingnew.jpg',
+    ))).toBe(true);
+    expect(supportsCameraTimestamp(new URL(
+      'https://valdesqui.es/~cam/cota1800new.jpg',
+    ))).toBe(true);
+    expect(supportsCameraTimestamp(new URL(
+      'https://puertonavacerrada.com/webcam/WEBcamTeleg.jpg',
+    ))).toBe(false);
   });
 
   it('accepts a timestamp younger than an hour, but not one exactly an hour old', () => {
@@ -52,8 +161,11 @@ describe('camera timestamps', () => {
 
   it('uses Last-Modified to calculate age for cameras without a printed timestamp', async () => {
     const capturedAt = Date.parse('2026-12-31T10:00:00.000Z');
-    const fetchMock = vi.fn().mockResolvedValue(new Response(null, {
-      headers: {'last-modified': new Date(capturedAt).toUTCString()},
+    const fetchMock = vi.fn().mockImplementation(() => new Response('camera image', {
+      headers: {
+        'content-type': 'image/jpeg',
+        'last-modified': new Date(capturedAt).toUTCString(),
+      },
     }));
     vi.stubGlobal('fetch', fetchMock);
 
@@ -62,9 +174,29 @@ describe('camera timestamps', () => {
       undefined,
       capturedAt + 12 * 60_000,
     )).toBe(12);
-    expect(fetchMock).toHaveBeenCalledWith(
-      expect.stringContaining('https://puertonavacerrada.com/webcam/WEBcamTeleg.jpg'),
-      expect.objectContaining({method: 'HEAD'}),
-    );
+    await expect(getCameraFreshness(
+      'https://puertonavacerrada.com/webcam/WEBcamTeleg.jpg',
+      undefined,
+      capturedAt + 12 * 60_000,
+    )).resolves.toEqual({
+      ageMinutes: 12,
+      capturedAt,
+      hideAfterMinutes: 60,
+      captureSource: 'last-modified',
+      classification: 'assessed',
+      uncertaintyReason: null,
+      ocrReading: null,
+      ocrTime: null,
+      outOfService: false,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    for (const [request, options] of fetchMock.mock.calls) {
+      const requestUrl = new URL(String(request));
+      expect(requestUrl.origin + requestUrl.pathname)
+        .toBe('https://puertonavacerrada.com/webcam/WEBcamTeleg.jpg');
+      expect(requestUrl.searchParams.has('t')).toBe(true);
+      expect(options).toEqual(expect.objectContaining({cache: 'no-store', redirect: 'error'}));
+      expect(options).not.toHaveProperty('method', 'HEAD');
+    }
   });
 });

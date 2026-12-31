@@ -1,53 +1,21 @@
 import {
-  getCameraTimestamp,
-  isCameraTimestampRecent,
+  getCameraTimestampInfo,
   supportsCameraTimestamp,
 } from './cameraTimestamp';
-import {webcamConfig} from '@/config/webcamConfig';
 import type {Webcam} from '@/types/Places';
 
-type WebcamSource = string | Pick<Webcam, 'url' | 'headers'>;
+type WebcamSource = string | Pick<Webcam, 'url' | 'headers' | 'unavailableReason'>;
 
 export const isWebcamAvailable = async (source: WebcamSource): Promise<boolean> => {
+  if (typeof source !== 'string' && source.unavailableReason) return false;
+
   const url = typeof source === 'string' ? source : source.url;
   const headers = typeof source === 'string' ? undefined : source.headers;
   const parsedUrl = new URL(url);
-  const hasTimestamp = supportsCameraTimestamp(parsedUrl);
+  if (!supportsCameraTimestamp(parsedUrl)) return true;
 
-  const placeholderSize = webcamConfig.availability.placeholderSizes[parsedUrl.hostname];
-  const checksLastModified = webcamConfig.availability.lastModifiedHosts.includes(parsedUrl.hostname);
-  if (placeholderSize !== undefined || checksLastModified) {
-    try {
-      const response = await fetch(`${url}?${Date.now()}`, {
-        method: 'HEAD',
-        cache: 'no-store',
-        signal: AbortSignal.timeout(webcamConfig.availability.requestTimeoutMs),
-      });
-
-      if (placeholderSize !== undefined &&
-        response.headers.get('content-length') === String(placeholderSize)) {
-        return false;
-      }
-
-      if (checksLastModified) {
-        if (!response.ok) return false;
-
-        const lastModified = response.headers.get('last-modified');
-        return lastModified
-          ? isCameraTimestampRecent(new Date(lastModified))
-          : true;
-      }
-    } catch {
-      if (!hasTimestamp) {
-        return true;
-      }
-    }
-  }
-
-  if (!hasTimestamp) return true;
-
-  const timestamp = await getCameraTimestamp(url, headers);
-  return timestamp !== null && isCameraTimestampRecent(new Date(timestamp));
+  const timestampInfo = await getCameraTimestampInfo(url, headers);
+  return !timestampInfo?.outOfService;
 };
 
 export const splitByAvailability = async <T>(
