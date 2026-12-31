@@ -10,6 +10,8 @@ import Section from "@/components/Section";
 import CardTitle from "@/components/CardTitle";
 import {PublicTransportDirection, PublicTransportType} from "@/types/Places";
 
+export const maxDuration = 30;
+
 const getTransportTypeLabel = (type: PublicTransportType) => (
   type === PublicTransportType.BUS ? 'Autobús' : 'Tren'
 );

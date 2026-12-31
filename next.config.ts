@@ -1,7 +1,22 @@
 import type {NextConfig} from "next";
 
+const tesseractRuntimeFiles = [
+  'node_modules/tesseract.js-core/*.wasm',
+  'node_modules/@tesseract.js-data/eng/4.0.0_best_int/*.gz',
+];
+
 const nextConfig: NextConfig = {
+  allowedDevOrigins: process.env.ALLOWED_DEV_ORIGINS
+    ?.split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean) ?? [],
   serverExternalPackages: ['@tesseract.js-data/eng', 'tesseract.js'],
+  outputFileTracingIncludes: {
+    '/[placeName]': tesseractRuntimeFiles,
+    '/carousel': tesseractRuntimeFiles,
+    '/roads': tesseractRuntimeFiles,
+    '/roads/carousel': tesseractRuntimeFiles,
+  },
   images: {
     remotePatterns: [
       {
