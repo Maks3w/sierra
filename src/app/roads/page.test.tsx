@@ -29,10 +29,20 @@ vi.mock(import('@/lib/dgt/etrafficApi'), async (importOriginal) => {
 });
 
 vi.mock('@/lib/webcams/availability', () => ({
-  splitByAvailability: async (items: unknown[], getUrl: (item: unknown) => string) => ({
-    available: items.filter((item) => !isUnavailableMock(getUrl(item))),
-    unavailable: items.filter((item) => isUnavailableMock(getUrl(item))),
-  }),
+  splitByAvailability: async (items: unknown[], getSource: (item: unknown) => unknown) => {
+    const getUrl = (item: unknown) => {
+      const source = getSource(item);
+      return typeof source === 'string' ? source : (source as {url: string}).url;
+    };
+    return {
+      available: items.filter((item) => !isUnavailableMock(getUrl(item))),
+      unavailable: items.filter((item) => isUnavailableMock(getUrl(item))),
+    };
+  },
+}));
+
+vi.mock('@/lib/webcams/cameraTimestamp', () => ({
+  getCameraAgeMinutes: vi.fn(async () => 3),
 }));
 
 vi.mock('@/components/AutoRefresh', () => ({default: () => null}));

@@ -5,16 +5,18 @@ import 'react-responsive-carousel/lib/styles/carousel.min.css';
 import styles from './Carousel.module.css';
 import {useRef, useState} from 'react';
 import WebcamImage from './WebcamImage';
+import WebcamAge from './WebcamAge';
 import screenfull from 'screenfull';
 import {Webcam} from "@/types/Places";
 
 interface Props {
   webcams: Webcam[];
+  ageMinutes?: (number | null)[];
   initialIndex: number;
   onClose: () => void;
 }
 
-const Carousel = ({webcams, initialIndex, onClose}: Props) => {
+const Carousel = ({webcams, ageMinutes, initialIndex, onClose}: Props) => {
   const ref = useRef<HTMLDivElement>(null);
   const [fullscreenError, setFullscreenError] = useState(false);
 
@@ -36,6 +38,7 @@ const Carousel = ({webcams, initialIndex, onClose}: Props) => {
         {webcams.map((webcam, index) => (
           <div key={`${index}`} className={styles.imageContainer}>
             <WebcamImage webcam={webcam} className={styles.image}/>
+            <WebcamAge ageMinutes={ageMinutes?.[index]}/>
           </div>
         ))}
       </ResponsiveCarousel>
