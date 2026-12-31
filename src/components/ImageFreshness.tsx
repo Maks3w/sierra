@@ -149,7 +149,9 @@ function FreshnessTicker({
     ? 'bg-emerald-700'
     : status === 'hidden'
       ? 'bg-rose-700'
-      : 'bg-amber-700';
+      : status === 'unknown'
+        ? 'bg-gray-600'
+        : 'bg-amber-700';
   const unavailableReason = hiddenReason ?? (
     elapsedMinutes === null
       ? 'No se pudo comprobar la fecha de captura.'
@@ -192,7 +194,7 @@ function FreshnessTicker({
           className={`shrink-0 rounded px-2 py-1 text-xs font-semibold text-white hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${statusColor}`}
         >
           {statusLabel}
-          <span aria-hidden="true" className="ml-1">{detailsOpen ? '−' : '+'}</span>
+          <span aria-hidden="true" className="ml-1">{detailsOpen ? '↑' : '↓'}</span>
         </button>
       }
     >

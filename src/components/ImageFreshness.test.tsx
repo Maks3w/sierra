@@ -33,16 +33,20 @@ describe('ImageFreshness', () => {
 
     const detailsButton = screen.getByRole('button', {name: /Sin verificar/});
     expect(detailsButton.getAttribute('aria-expanded')).toBe('false');
+    expect(detailsButton.textContent).toContain('↓');
     const details = document.getElementById(detailsButton.getAttribute('aria-controls')!);
     expect(details?.hidden).toBe(true);
     fireEvent.click(detailsButton);
     expect(detailsButton.getAttribute('aria-expanded')).toBe('true');
+    expect(detailsButton.textContent).toContain('↑');
     expect(details?.hidden).toBe(false);
     expect(screen.getByText('Cada 5 min')).toBeTruthy();
     expect(screen.getByText('14:40:04 (OCR)')).toBeTruthy();
     expect(screen.queryByText('Posiblemente desactualizada')).toBeNull();
     expect(screen.getByText('Antigüedad no verificada')).toBeTruthy();
     expect(screen.queryByText(/fecha local inferida/)).toBeNull();
+    fireEvent.click(detailsButton);
+    expect(detailsButton.textContent).toContain('↓');
   });
 
   it('shows suspicious full-date OCR without exposing an age or hiding the image', () => {
@@ -67,6 +71,7 @@ describe('ImageFreshness', () => {
       name: 'Pos. antigua. Posiblemente desactualizada. Consultar detalles.',
     });
     expect(screen.getByRole('img')).toBeTruthy();
+    expect(statusButton.className).toContain('bg-amber-700');
     expect(statusButton.getAttribute('aria-expanded')).toBe('false');
     expect(statusButton.textContent).toContain('Pos. antigua');
     expect(statusButton.getAttribute('aria-controls')).toBeTruthy();
@@ -128,7 +133,7 @@ describe('ImageFreshness', () => {
     act(() => vi.advanceTimersByTime(60_000));
 
     expect(screen.getByRole('img')).toBeTruthy();
-    expect(screen.getByRole('button', {name: /Antigua/})).toBeTruthy();
+    expect(screen.getByRole('button', {name: /Antigua/}).className).toContain('bg-amber-700');
   });
 
   it('keeps an image with unknown age marked as unverified', () => {
@@ -147,7 +152,7 @@ describe('ImageFreshness', () => {
     expect(screen.getByRole('img')).toBeTruthy();
     expect(screen.getByText('Sin verificar')).toBeTruthy();
     const detailsButton = screen.getByRole('button', {name: /Sin verificar/});
-    expect(detailsButton.className).toContain('bg-amber-700');
+    expect(detailsButton.className).toContain('bg-gray-600');
     expect(detailsButton).toBeTruthy();
     fireEvent.click(detailsButton);
     expect(screen.getAllByText('No disponible')).toHaveLength(2);
@@ -198,7 +203,9 @@ describe('ImageFreshness', () => {
     expect(screen.getByRole('img')).toBe(image);
     expect(mounted).toHaveBeenCalledTimes(1);
     expect(unmounted).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', {name: /En plazo/}));
+    const validButton = screen.getByRole('button', {name: /En plazo/});
+    expect(validButton.className).toContain('bg-emerald-700');
+    fireEvent.click(validButton);
     expect(screen.getByText('Hace menos de 1 min')).toBeTruthy();
   });
 
@@ -219,6 +226,7 @@ describe('ImageFreshness', () => {
     );
 
     expect(screen.getByText('Verificando…')).toBeTruthy();
+    expect(screen.getByRole('button', {name: /Verificando/}).className).toContain('bg-gray-600');
     expect(screen.getByText('Fecha de captura').parentElement?.textContent)
       .toContain('Fecha de capturaNo disponible');
     expect(screen.queryByText('31 dic 2026, 14:40:04')).toBeNull();
@@ -240,7 +248,7 @@ describe('ImageFreshness', () => {
     );
 
     expect(screen.queryByRole('img')).toBeNull();
-    expect(screen.getByRole('button', {name: /Sin servicio/})).toBeTruthy();
+    expect(screen.getByRole('button', {name: /Sin servicio/}).className).toContain('bg-rose-700');
     expect(screen.getByRole('status').textContent)
       .toContain('Motivo: La cámara está fuera de servicio.');
   });
