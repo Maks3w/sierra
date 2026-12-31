@@ -28,17 +28,19 @@ a {
   color: var(--accent);
 }
 
-button {
-  background-color: var(--primary);
-  color: var(--text-primary);
-  border: none;
-  padding: 10px 20px;
-  border-radius: 5px;
-  cursor: pointer;
-}
+@layer base {
+  button {
+    background-color: var(--primary);
+    color: var(--text-primary);
+    border: none;
+    padding: 10px 20px;
+    border-radius: 5px;
+    cursor: pointer;
+  }
 
-button:hover {
-  background-color: var(--secondary);
+  button:hover {
+    background-color: var(--secondary);
+  }
 }
 
 .loader {
