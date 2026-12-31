@@ -1,33 +1,60 @@
-// These servers answer 200 with a fixed "not available" picture when a camera is down.
-// Its exact size in bytes identifies it without downloading every image.
-const PLACEHOLDER_SIZES = new Map<string, number>([
-  ['etraffic.dgt.es', 32634],
-  ['valdesqui.es', 89746],
-]);
-const TIMEOUT = 4000;
+import {
+  getCameraTimestamp,
+  isCameraTimestampRecent,
+  supportsCameraTimestamp,
+} from './cameraTimestamp';
+import {webcamConfig} from '@/config/webcamConfig';
+import type {Webcam} from '@/types/Places';
 
-export const isWebcamAvailable = async (url: string): Promise<boolean> => {
-  const placeholderSize = PLACEHOLDER_SIZES.get(new URL(url).hostname);
-  if (placeholderSize === undefined) return true;
+type WebcamSource = string | Pick<Webcam, 'url' | 'headers'>;
 
-  try {
-    const response = await fetch(`${url}?${Date.now()}`, {
-      method: 'HEAD',
-      cache: 'no-store',
-      signal: AbortSignal.timeout(TIMEOUT),
-    });
-    return response.headers.get('content-length') !== String(placeholderSize);
-  } catch {
-    // Without proof that the camera is down, keep showing it.
-    return true;
+export const isWebcamAvailable = async (source: WebcamSource): Promise<boolean> => {
+  const url = typeof source === 'string' ? source : source.url;
+  const headers = typeof source === 'string' ? undefined : source.headers;
+  const parsedUrl = new URL(url);
+  const hasTimestamp = supportsCameraTimestamp(parsedUrl);
+
+  const placeholderSize = webcamConfig.availability.placeholderSizes[parsedUrl.hostname];
+  const checksLastModified = webcamConfig.availability.lastModifiedHosts.includes(parsedUrl.hostname);
+  if (placeholderSize !== undefined || checksLastModified) {
+    try {
+      const response = await fetch(`${url}?${Date.now()}`, {
+        method: 'HEAD',
+        cache: 'no-store',
+        signal: AbortSignal.timeout(webcamConfig.availability.requestTimeoutMs),
+      });
+
+      if (placeholderSize !== undefined &&
+        response.headers.get('content-length') === String(placeholderSize)) {
+        return false;
+      }
+
+      if (checksLastModified) {
+        if (!response.ok) return false;
+
+        const lastModified = response.headers.get('last-modified');
+        return lastModified
+          ? isCameraTimestampRecent(new Date(lastModified))
+          : true;
+      }
+    } catch {
+      if (!hasTimestamp) {
+        return true;
+      }
+    }
   }
+
+  if (!hasTimestamp) return true;
+
+  const timestamp = await getCameraTimestamp(url, headers);
+  return timestamp !== null && isCameraTimestampRecent(new Date(timestamp));
 };
 
 export const splitByAvailability = async <T>(
   items: T[],
-  getUrl: (item: T) => string,
+  getSource: (item: T) => WebcamSource,
 ): Promise<{available: T[]; unavailable: T[]}> => {
-  const availability = await Promise.all(items.map((item) => isWebcamAvailable(getUrl(item))));
+  const availability = await Promise.all(items.map((item) => isWebcamAvailable(getSource(item))));
   return {
     available: items.filter((_, index) => availability[index]),
     unavailable: items.filter((_, index) => !availability[index]),

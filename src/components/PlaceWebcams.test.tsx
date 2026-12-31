@@ -4,10 +4,14 @@ import PlaceWebcams from './PlaceWebcams';
 import type {Place, Webcam} from '@/types/Places';
 
 vi.mock('@/lib/webcams/availability', () => ({
-  splitByAvailability: async (items: unknown[], getUrl: (item: unknown) => string) => ({
-    available: items.filter((item) => !getUrl(item).includes('down')),
-    unavailable: items.filter((item) => getUrl(item).includes('down')),
+  splitByAvailability: async (items: unknown[], getSource: (item: unknown) => {url: string}) => ({
+    available: items.filter((item) => !getSource(item).url.includes('down')),
+    unavailable: items.filter((item) => getSource(item).url.includes('down')),
   }),
+}));
+
+vi.mock('@/lib/webcams/cameraTimestamp', () => ({
+  getCameraAgeMinutes: vi.fn(async () => 3),
 }));
 
 vi.mock('@/components/WebcamImage', () => ({default: () => null}));
@@ -37,4 +41,5 @@ it('groups unavailable cameras and keeps the carousel position of the others', a
   expect(screen.getByRole('heading', {name: 'First'}).firstElementChild?.textContent).toBe('📹');
   expect(screen.getByRole('heading', {name: 'Last'}).closest('a')?.getAttribute('href'))
     .toBe('/carousel?place=Test Place&index=2');
+  expect(screen.getAllByText('Imagen capturada hace 3 min')).toHaveLength(2);
 });

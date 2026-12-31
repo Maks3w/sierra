@@ -5,6 +5,7 @@ import WebcamImage from '@/components/WebcamImage';
 import Section from '@/components/Section';
 import CardTitle from '@/components/CardTitle';
 import UnavailableItems from '@/components/UnavailableItems';
+import WebcamAge from '@/components/WebcamAge';
 import DgtIncidentCard from '@/components/dgt/DgtIncidentCard';
 import RoadLocationMapLink from '@/components/dgt/RoadLocationMapLink';
 import {getPMVDatos, type TrafficEquipment} from '@/lib/dgt/etrafficApi';
@@ -15,6 +16,7 @@ import {
   hasPanelContent,
 } from '@/lib/dgt/roadIncidents';
 import {formatShortTime} from '@/lib/viewHelpers/dateHelpers';
+import {getCameraAgeMinutes} from '@/lib/webcams/cameraTimestamp';
 import {splitByAvailability} from '@/lib/webcams/availability';
 
 export const revalidate = 0;
@@ -35,9 +37,19 @@ const loadPanels = async () => {
   };
 };
 
-const loadCameras = async () => (
-  splitByAvailability(await getRoadCameras(), ({webcam}) => webcam.url)
-);
+const loadCameras = async () => {
+  const {available, unavailable} = await splitByAvailability(
+    await getRoadCameras(),
+    ({webcam}) => webcam,
+  );
+  return {
+    available: await Promise.all(available.map(async (item) => ({
+      ...item,
+      ageMinutes: await getCameraAgeMinutes(item.webcam.url, item.webcam.headers),
+    }))),
+    unavailable,
+  };
+};
 
 /** Keeps one failing DGT request from taking down the rest of the page. */
 const loadOrNull = async <T, >(name: string, load: () => Promise<T>): Promise<T | null> => {
@@ -90,7 +102,7 @@ export default async function PmvPage() {
       {(cameras === null || cameras.available.length > 0) && (
         <Section title="Cámaras">
           {cameras === null && <p role="alert">No se han podido cargar las cámaras.</p>}
-          {cameras?.available.map(({camera, webcam}) => (
+          {cameras?.available.map(({camera, webcam, ageMinutes}) => (
             <div className="bg-gray-800 rounded-lg shadow-md overflow-hidden" key={camera.idCamara}>
               <CardTitle category="camera">{renderLocation('Cámara', camera)}</CardTitle>
               <Link
@@ -101,6 +113,7 @@ export default async function PmvPage() {
               >
                 <WebcamImage webcam={webcam}/>
               </Link>
+              <WebcamAge ageMinutes={ageMinutes}/>
             </div>
           ))}
         </Section>

@@ -1,36 +1,31 @@
-'use client'
-
-import Carousel from '@/components/Carousel';
-import {Suspense} from "react";
-import {useSearchParams} from "next/navigation";
+import PlaceCarousel from '@/components/PlaceCarousel';
 import places from '@/config/placesConfig';
+import {getCameraAgeMinutes} from '@/lib/webcams/cameraTimestamp';
 
-function CarouselParams() {
-  const searchParams = useSearchParams();
-  const place = searchParams.get('place');
-  const index = searchParams.get('index');
-  const selectedPlace = places.find(p => p.name === place);
+export default async function CarouselPage({searchParams}: {
+  searchParams: Promise<{
+    place?: string | string[];
+    index?: string | string[];
+  }>;
+}) {
+  const {place: placeParam, index: indexParam} = await searchParams;
+  const place = Array.isArray(placeParam) ? placeParam[0] : placeParam;
+  const index = Array.isArray(indexParam) ? indexParam[0] : indexParam;
+  const selectedPlace = places.find(({name}) => name === place);
   if (!selectedPlace) {
     return <p role="alert">No se encontró la localidad solicitada.</p>;
   }
   const webcams = selectedPlace.webcams;
-  const initialIndex = Number(index);
+  const ageMinutes = await Promise.all(webcams.map((webcam) => (
+    getCameraAgeMinutes(webcam.url, webcam.headers)
+  )));
 
-  const onClose = () => {
-    window.location.href = `/${place}`;
-  }
-
-  return <Carousel
-    webcams={webcams}
-    initialIndex={initialIndex}
-    onClose={onClose}
-  />;
-}
-
-export default function CarouselPage() {
   return (
-    <Suspense fallback={<p role="status">Cargando cámaras…</p>}>
-      <CarouselParams/>
-    </Suspense>
+    <PlaceCarousel
+      webcams={webcams}
+      ageMinutes={ageMinutes}
+      initialIndex={Number(index ?? 0)}
+      placeName={selectedPlace.name}
+    />
   );
-};
+}

@@ -3,6 +3,7 @@ import CardTitle from '@/components/CardTitle';
 import Section from '@/components/Section';
 import UnavailableItems from '@/components/UnavailableItems';
 import WebcamCard from '@/components/WebcamCard';
+import {getCameraAgeMinutes} from '@/lib/webcams/cameraTimestamp';
 import {splitByAvailability} from '@/lib/webcams/availability';
 import type {Place} from '@/types/Places';
 
@@ -27,16 +28,19 @@ export default async function PlaceWebcams({place}: PlaceWebcamsProps) {
   const {available, unavailable} = await splitByAvailability(
     // The carousel opens by position in the full list, so keep the original index.
     place.webcams.map((webcam, index) => ({webcam, index})),
-    ({webcam}) => webcam.url,
+    ({webcam}) => webcam,
   );
+  const ageMinutes = await Promise.all(available.map(({webcam}) => (
+    getCameraAgeMinutes(webcam.url, webcam.headers)
+  )));
 
   return (
     <>
       {available.length > 0 && (
         <Section title="Cámaras">
-          {available.map(({webcam, index}) => (
+          {available.map(({webcam, index}, position) => (
             <Link key={webcam.name} href={`/carousel?place=${place.name}&index=${index}`}>
-              <WebcamCard webcam={webcam}/>
+              <WebcamCard webcam={webcam} ageMinutes={ageMinutes[position]}/>
             </Link>
           ))}
         </Section>
