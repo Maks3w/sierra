@@ -41,6 +41,7 @@ export async function GET(request: NextRequest) {
     status: res.status,
     headers: {
       'Content-Type': String(res.headers['content-type'] || 'image/jpeg'),
+      'Cache-Control': 'no-store',
     },
   });
 }

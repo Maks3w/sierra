@@ -1,0 +1,247 @@
+import {act, fireEvent, render, screen} from '@testing-library/react';
+import {useEffect} from 'react';
+import {afterEach, describe, expect, it, vi} from 'vitest';
+import ImageFreshness from './ImageFreshness';
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('ImageFreshness', () => {
+  it('shows a time-only OCR reading as unverified without inferring a date', () => {
+    render(
+      <ImageFreshness
+        ageMinutes={null}
+        capturedAt={null}
+        captureSource="ocr-time-only"
+        classification="uncertain"
+        uncertaintyReason="time-only"
+        ocrReading="14:40:04"
+        ocrTime="14:40:04"
+        freshUntilMinutes={10}
+        hideAfterMinutes={60}
+        titleCategory="camera"
+        title="Cámara de prueba"
+        refreshInterval={5}
+        delayTime={5}
+      >
+        <div role="img" aria-label="Cámara de prueba"/>
+      </ImageFreshness>,
+    );
+
+    expect(screen.getByRole('img')).toBeTruthy();
+
+    const detailsButton = screen.getByRole('button', {name: /Sin verificar/});
+    expect(detailsButton.getAttribute('aria-expanded')).toBe('false');
+    const details = document.getElementById(detailsButton.getAttribute('aria-controls')!);
+    expect(details?.hidden).toBe(true);
+    fireEvent.click(detailsButton);
+    expect(detailsButton.getAttribute('aria-expanded')).toBe('true');
+    expect(details?.hidden).toBe(false);
+    expect(screen.getByText('Cada 5 min')).toBeTruthy();
+    expect(screen.getByText('14:40:04 (OCR)')).toBeTruthy();
+    expect(screen.queryByText('Posiblemente desactualizada')).toBeNull();
+    expect(screen.getByText('Antigüedad no verificada')).toBeTruthy();
+    expect(screen.queryByText(/fecha local inferida/)).toBeNull();
+  });
+
+  it('shows suspicious full-date OCR without exposing an age or hiding the image', () => {
+    render(
+      <ImageFreshness
+        ageMinutes={59}
+        capturedAt={Date.parse('2020-12-31T15:20:00.000Z')}
+        captureSource="ocr"
+        classification="uncertain"
+        uncertaintyReason="single-component"
+        ocrReading="31/12/2020 16:20:00"
+        freshUntilMinutes={10}
+        hideAfterMinutes={60}
+        titleCategory="camera"
+        title="Cámara de prueba"
+      >
+        <div role="img" aria-label="Cámara de prueba"/>
+      </ImageFreshness>,
+    );
+
+    const statusButton = screen.getByRole('button', {
+      name: 'Pos. antigua. Posiblemente desactualizada. Consultar detalles.',
+    });
+    expect(screen.getByRole('img')).toBeTruthy();
+    expect(statusButton.getAttribute('aria-expanded')).toBe('false');
+    expect(statusButton.textContent).toContain('Pos. antigua');
+    expect(statusButton.getAttribute('aria-controls')).toBeTruthy();
+    statusButton.focus();
+    expect(document.activeElement).toBe(statusButton);
+    fireEvent.click(statusButton);
+
+    expect(screen.getByText('Posiblemente desactualizada')).toBeTruthy();
+    expect(screen.getByText('31/12/2020 16:20:00 (OCR)')).toBeTruthy();
+    expect(screen.getByText('Antigüedad no verificada')).toBeTruthy();
+    expect(screen.queryByText('Hace 59 min')).toBeNull();
+  });
+
+  it('distinguishes conflicting OCR readings from possibly outdated images', () => {
+    render(
+      <ImageFreshness
+        ageMinutes={null}
+        capturedAt={Date.parse('2026-12-31T21:03:58.000Z')}
+        captureSource="ocr"
+        classification="uncertain"
+        uncertaintyReason="conflicting-readings"
+        ocrReading="31-12-2026 22:03:58"
+        freshUntilMinutes={15}
+        hideAfterMinutes={60}
+        titleCategory="camera"
+        title="CL-601 PK 24"
+      >
+        <div role="img" aria-label="CL-601 PK 24"/>
+      </ImageFreshness>,
+    );
+
+    const statusButton = screen.getByRole('button', {
+      name: 'Dudosa. Lecturas OCR en conflicto. Consultar detalles.',
+    });
+    expect(statusButton.textContent).toContain('Dudosa');
+    fireEvent.click(statusButton);
+
+    expect(screen.getByText('Lecturas OCR en conflicto')).toBeTruthy();
+    expect(screen.queryByText('Posiblemente desactualizada')).toBeNull();
+    expect(screen.getByText('31-12-2026 22:03:58 (OCR)')).toBeTruthy();
+  });
+
+  it('keeps an image visible and marks it stale after the maximum useful age', () => {
+    vi.useFakeTimers();
+    render(
+      <ImageFreshness
+        ageMinutes={59}
+        capturedAt={Date.parse('2026-12-31T12:00:00.000Z')}
+        freshUntilMinutes={10}
+        hideAfterMinutes={60}
+        titleCategory="camera"
+        title="Cámara de prueba"
+      >
+        <div role="img" aria-label="Cámara de prueba"/>
+      </ImageFreshness>,
+    );
+
+    expect(screen.getByRole('img')).toBeTruthy();
+    act(() => vi.advanceTimersByTime(60_000));
+
+    expect(screen.getByRole('img')).toBeTruthy();
+    expect(screen.getByRole('button', {name: /Antigua/})).toBeTruthy();
+  });
+
+  it('keeps an image with unknown age marked as unverified', () => {
+    render(
+      <ImageFreshness
+        ageMinutes={null}
+        freshUntilMinutes={10}
+        hideAfterMinutes={60}
+        titleCategory="camera"
+        title="Cámara de prueba"
+      >
+        <div role="img" aria-label="Cámara de prueba"/>
+      </ImageFreshness>,
+    );
+
+    expect(screen.getByRole('img')).toBeTruthy();
+    expect(screen.getByText('Sin verificar')).toBeTruthy();
+    const detailsButton = screen.getByRole('button', {name: /Sin verificar/});
+    expect(detailsButton.className).toContain('bg-amber-700');
+    expect(detailsButton).toBeTruthy();
+    fireEvent.click(detailsButton);
+    expect(screen.getAllByText('No disponible')).toHaveLength(2);
+  });
+
+  it('updates capture details without remounting its image or retaining the old age counter', () => {
+    vi.useFakeTimers();
+    const mounted = vi.fn();
+    const unmounted = vi.fn();
+    function TrackedImage() {
+      useEffect(() => {
+        mounted();
+        return unmounted;
+      }, []);
+      return <div role="img" aria-label="Cámara de prueba"/>;
+    }
+    const capturedAt = Date.parse('2026-12-31T13:40:04.000Z');
+    const {rerender} = render(
+      <ImageFreshness
+        ageMinutes={5}
+        capturedAt={capturedAt}
+        freshUntilMinutes={10}
+        hideAfterMinutes={60}
+        titleCategory="camera"
+        title="Cámara de prueba"
+      >
+        <TrackedImage/>
+      </ImageFreshness>,
+    );
+    const image = screen.getByRole('img');
+
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(mounted).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <ImageFreshness
+        ageMinutes={0}
+        capturedAt={capturedAt + 60_000}
+        freshUntilMinutes={10}
+        hideAfterMinutes={60}
+        titleCategory="camera"
+        title="Cámara de prueba"
+      >
+        <TrackedImage/>
+      </ImageFreshness>,
+    );
+
+    expect(screen.getByRole('img')).toBe(image);
+    expect(mounted).toHaveBeenCalledTimes(1);
+    expect(unmounted).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', {name: /En plazo/}));
+    expect(screen.getByText('Hace menos de 1 min')).toBeTruthy();
+  });
+
+  it('hides the previous capture date while a camera image is being verified', () => {
+    render(
+      <ImageFreshness
+        ageMinutes={3}
+        capturedAt={Date.parse('2026-12-31T13:40:04.000Z')}
+        captureSource="ocr"
+        freshUntilMinutes={10}
+        hideAfterMinutes={60}
+        titleCategory="camera"
+        title="Cámara de prueba"
+        verificationStatus="verifying"
+      >
+        <div role="img" aria-label="Cámara de prueba"/>
+      </ImageFreshness>,
+    );
+
+    expect(screen.getByText('Verificando…')).toBeTruthy();
+    expect(screen.getByText('Fecha de captura').parentElement?.textContent)
+      .toContain('Fecha de capturaNo disponible');
+    expect(screen.queryByText('31 dic 2026, 14:40:04')).toBeNull();
+  });
+
+  it('keeps a configured out-of-service camera hidden with its specific reason', () => {
+    render(
+      <ImageFreshness
+        ageMinutes={null}
+        freshUntilMinutes={10}
+        hideAfterMinutes={60}
+        titleCategory="camera"
+        title="Estadio"
+        forceUnavailable
+        hiddenReason="La cámara está fuera de servicio."
+      >
+        <div role="img" aria-label="Cámara de prueba"/>
+      </ImageFreshness>,
+    );
+
+    expect(screen.queryByRole('img')).toBeNull();
+    expect(screen.getByRole('button', {name: /Sin servicio/})).toBeTruthy();
+    expect(screen.getByRole('status').textContent)
+      .toContain('Motivo: La cámara está fuera de servicio.');
+  });
+});

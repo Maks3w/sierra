@@ -1,14 +1,15 @@
 import PlaceWebcams, {PlaceWebcamsFallback} from '@/components/PlaceWebcams';
 import InfonieveWidget from '@/components/InfonieveWidget';
 import places from '@/config/placesConfig';
-import Image from "next/image";
 import AemetWidget from "@/components/AemetWidget";
+import WeatherImageCard, {WeatherImageCardFallback} from '@/components/WeatherImageCard';
 import {notFound} from "next/navigation";
 import StopTimes from "@/components/crtm/StopTimes";
 import {Suspense} from "react";
 import Section from "@/components/Section";
 import CardTitle from "@/components/CardTitle";
 import {PublicTransportDirection, PublicTransportType} from "@/types/Places";
+import {UnavailableResourcesProvider} from '@/components/UnavailableResources';
 
 export const maxDuration = 30;
 
@@ -43,6 +44,7 @@ export default async function Home({params}: {
   const {infoNieve, socialNetwork, weather: weatherSources, publicTransport} = selectedPlace;
 
   return (
+    <UnavailableResourcesProvider>
     <div>
       <h1 className="mb-4 text-2xl font-bold">{selectedPlace.name}</h1>
       <Suspense fallback={<PlaceWebcamsFallback place={selectedPlace}/>}>
@@ -70,24 +72,21 @@ export default async function Home({params}: {
       </Section>}
       {weatherSources.length > 0 && <Section title="Tiempo">
         {weatherSources.map((weather) => (
-          <div className="bg-gray-800 rounded-lg shadow-md overflow-hidden" key={weather.type}>
-            <CardTitle category="weather">{weather.type}</CardTitle>
-            <div className="aspect-w-16 aspect-h-9 relative text-center bg-white">
-              {weather.type === 'Aemet' && (
+          weather.type === 'Aemet' ? (
+            <div className="bg-gray-800 rounded-lg shadow-md overflow-hidden" key={weather.type}>
+              <CardTitle category="weather">{weather.type}</CardTitle>
+              <div className="aspect-w-16 aspect-h-9 relative text-center bg-white">
                 <AemetWidget locationId={weather.value}/>
-              )}
-              {weather.type !== 'Aemet' && (
-                <Image
-                  src={weather.needsProxy ? `/imageProxy?url=${encodeURIComponent(weather.value)}` : weather.value}
-                  alt={weather.type}
-                  width={300}
-                  height={200}
-                  loading="lazy"
-                  unoptimized={weather.needsProxy}
-                />
-              )}
+              </div>
             </div>
-          </div>
+          ) : (
+            <Suspense
+              key={weather.type}
+              fallback={<WeatherImageCardFallback weather={weather} placeName={selectedPlace.name}/>}
+            >
+              <WeatherImageCard weather={weather} placeName={selectedPlace.name}/>
+            </Suspense>
+          )
         ))}
       </Section>}
       {publicTransport.length > 0 && <Section title="Transporte público">
@@ -105,5 +104,6 @@ export default async function Home({params}: {
         ))}
       </Section>}
     </div>
+    </UnavailableResourcesProvider>
   );
 }

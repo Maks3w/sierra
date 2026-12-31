@@ -70,12 +70,14 @@ describe('imageProxy route', () => {
     });
 
     const allowedUrl = 'https://meteocercedilla.com/estacion/heatchillcomp.png';
-    const request = new NextRequest(`http://localhost:3000/imageProxy?url=${encodeURIComponent(allowedUrl)}`);
+    const urlWithTimestamp = `${allowedUrl}?t=123`;
+    const request = new NextRequest(`http://localhost:3000/imageProxy?url=${encodeURIComponent(urlWithTimestamp)}`);
     const response = await GET(request);
 
     expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('no-store');
     expect(vi.mocked(axios.get)).toHaveBeenCalledWith(
-      allowedUrl,
+      urlWithTimestamp,
       expect.objectContaining({
         responseType: 'arraybuffer',
         headers: {

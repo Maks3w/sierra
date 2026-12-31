@@ -1,20 +1,24 @@
-import {render, screen} from '@testing-library/react';
+import {fireEvent, render, screen} from '@testing-library/react';
 import {expect, it, vi} from 'vitest';
-import PlaceWebcams from './PlaceWebcams';
+import PlaceWebcams, {PlaceWebcamsFallback} from './PlaceWebcams';
 import type {Place, Webcam} from '@/types/Places';
 
-vi.mock('@/lib/webcams/availability', () => ({
-  splitByAvailability: async (items: unknown[], getSource: (item: unknown) => {url: string}) => ({
-    available: items.filter((item) => !getSource(item).url.includes('down')),
-    unavailable: items.filter((item) => getSource(item).url.includes('down')),
-  }),
-}));
+const {getCameraFreshnessMock} = vi.hoisted(() => ({getCameraFreshnessMock: vi.fn()}));
 
 vi.mock('@/lib/webcams/cameraTimestamp', () => ({
-  getCameraAgeMinutes: vi.fn(async () => 3),
+  getCameraFreshness: getCameraFreshnessMock.mockImplementation(async (url: string) => ({
+    ageMinutes: 3,
+    capturedAt: Date.parse('2026-12-31T12:00:00.000Z'),
+    hideAfterMinutes: 60,
+    captureSource: 'ocr',
+    ocrTime: null,
+    outOfService: url.includes('offline'),
+  })),
 }));
 
-vi.mock('@/components/WebcamImage', () => ({default: () => null}));
+vi.mock('@/components/WebcamImage', () => ({
+  default: ({webcam}: {webcam: Webcam}) => <div role="img" aria-label={webcam.name}/>,
+}));
 
 const webcam = (name: string, file: string): Webcam => ({
   name,
@@ -27,19 +31,37 @@ const webcam = (name: string, file: string): Webcam => ({
 
 const place: Place = {
   name: 'Test Place',
-  webcams: [webcam('First', 'first'), webcam('Broken', 'down'), webcam('Last', 'last')],
+  webcams: [
+    webcam('First', 'first'),
+    {...webcam('Broken', 'down'), unavailableReason: 'La cámara está fuera de servicio.'},
+    webcam('Offline', 'offline'),
+    webcam('Last', 'last'),
+  ],
   socialNetwork: {},
   publicTransport: [],
   weather: [],
 };
 
-it('groups unavailable cameras and keeps the carousel position of the others', async () => {
+it('renders configured cameras without waiting for freshness checks', async () => {
   render(await PlaceWebcams({place}));
 
+  expect(getCameraFreshnessMock).not.toHaveBeenCalled();
   expect(screen.getByText('1 cámara no disponible')).toBeTruthy();
+  expect(screen.getByRole('heading', {name: 'First'})).toBeTruthy();
+  expect(screen.getByRole('heading', {name: 'Offline'})).toBeTruthy();
   expect(screen.queryByRole('heading', {name: 'Broken'})).toBeNull();
   expect(screen.getByRole('heading', {name: 'First'}).firstElementChild?.textContent).toBe('📹');
-  expect(screen.getByRole('heading', {name: 'Last'}).closest('a')?.getAttribute('href'))
-    .toBe('/carousel?place=Test Place&index=2');
-  expect(screen.getAllByText('Imagen capturada hace 3 min')).toHaveLength(2);
+  expect(screen.getByRole('link', {name: 'Ampliar cámara Last'}).getAttribute('href'))
+    .toBe('/carousel?place=Test Place&index=3');
+  fireEvent.click(screen.getByText('1 cámara no disponible'));
+  expect(screen.getAllByText('Motivo: La cámara está fuera de servicio.')).toHaveLength(1);
+});
+
+it('does not show camera cards while availability is being checked', () => {
+  render(<PlaceWebcamsFallback place={place}/>);
+
+  expect(screen.queryByRole('img', {name: 'First'})).toBeNull();
+  expect(screen.queryByRole('img', {name: 'Offline'})).toBeNull();
+  expect(screen.queryByText('Verificando…')).toBeNull();
+  expect(screen.getByText('1 cámara no disponible')).toBeTruthy();
 });

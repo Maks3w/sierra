@@ -13,6 +13,7 @@ type CardTitleCategory =
 interface CardTitleProps {
   category: CardTitleCategory;
   icon?: ReactNode;
+  trailing?: ReactNode;
   children: ReactNode;
 }
 
@@ -27,13 +28,16 @@ const ICONS: Record<CardTitleCategory, string> = {
   train: '🚆',
 };
 
-export default function CardTitle({category, icon, children}: CardTitleProps) {
+export default function CardTitle({category, icon, trailing, children}: CardTitleProps) {
   return (
-    <h3 className="flex items-center gap-2 text-lg font-semibold p-4 bg-gray-700 text-white">
-      <span aria-hidden="true" className="shrink-0 text-xl leading-none">
-        {icon ?? ICONS[category]}
-      </span>
-      <span>{children}</span>
-    </h3>
+    <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2 bg-gray-700 text-white">
+      <h3 className="flex min-w-0 flex-1 items-center gap-2 text-lg font-semibold leading-tight">
+        <span aria-hidden="true" className="shrink-0 text-xl leading-none">
+          {icon ?? ICONS[category]}
+        </span>
+        <span className="min-w-0 break-words">{children}</span>
+      </h3>
+      {trailing}
+    </div>
   );
 }

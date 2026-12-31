@@ -2,21 +2,20 @@ import {render, screen} from '@testing-library/react';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 import RoadCarouselPage from './page';
 
-const {getRoadCamerasMock, splitByAvailabilityMock} = vi.hoisted(() => ({
+const {getRoadCamerasMock} = vi.hoisted(() => ({
   getRoadCamerasMock: vi.fn(),
-  splitByAvailabilityMock: vi.fn(),
 }));
 
 vi.mock('@/lib/dgt/roadIncidents', () => ({
   getRoadCameras: getRoadCamerasMock,
 }));
 
-vi.mock('@/lib/webcams/availability', () => ({
-  splitByAvailability: splitByAvailabilityMock,
-}));
-
 vi.mock('@/components/dgt/RoadCarousel', () => ({
-  default: () => null,
+  default: ({webcams, initialIndex}: {webcams: {name: string}[]; initialIndex: number}) => (
+    <div data-testid="road-carousel" data-initial-index={initialIndex}>
+      {webcams[initialIndex]?.name}
+    </div>
+  ),
 }));
 
 const unavailableCamera = {
@@ -33,25 +32,22 @@ const unavailableCamera = {
 
 beforeEach(() => {
   getRoadCamerasMock.mockReset().mockResolvedValue([]);
-  splitByAvailabilityMock.mockReset().mockResolvedValue({available: [], unavailable: []});
 });
 
 describe('RoadCarouselPage', () => {
-  it('distinguishes an unavailable selected camera from a load failure', async () => {
-    getRoadCamerasMock.mockResolvedValue([unavailableCamera]);
-    splitByAvailabilityMock.mockResolvedValue({
-      available: [],
-      unavailable: [unavailableCamera],
-    });
+  it('opens the selected camera without checking its freshness first', async () => {
+    getRoadCamerasMock.mockResolvedValue([
+      {...unavailableCamera, camera: {idCamara: 'other-camera'}},
+      unavailableCamera,
+    ]);
 
     render(await RoadCarouselPage({
       searchParams: Promise.resolve({camera: 'camera-down'}),
     }));
 
-    expect(screen.getByRole('status').textContent).toContain(
-      'Esta cámara no está disponible en este momento.',
-    );
-    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByTestId('road-carousel').textContent).toBe('Test camera');
+    expect(screen.getByTestId('road-carousel').getAttribute('data-initial-index')).toBe('1');
+    expect(getRoadCamerasMock).toHaveBeenCalledOnce();
   });
 
   it('announces when no cameras are available', async () => {

@@ -1,11 +1,9 @@
-import Link from 'next/link';
 import AutoRefresh from '@/components/AutoRefresh';
 import DgtPmv from '@/components/dgt/DgtPmv';
-import WebcamImage from '@/components/WebcamImage';
+import WebcamCard from '@/components/WebcamCard';
 import Section from '@/components/Section';
 import CardTitle from '@/components/CardTitle';
 import UnavailableItems from '@/components/UnavailableItems';
-import WebcamAge from '@/components/WebcamAge';
 import DgtIncidentCard from '@/components/dgt/DgtIncidentCard';
 import RoadLocationMapLink from '@/components/dgt/RoadLocationMapLink';
 import {getPMVDatos, type TrafficEquipment} from '@/lib/dgt/etrafficApi';
@@ -16,8 +14,7 @@ import {
   hasPanelContent,
 } from '@/lib/dgt/roadIncidents';
 import {formatShortTime} from '@/lib/viewHelpers/dateHelpers';
-import {getCameraAgeMinutes} from '@/lib/webcams/cameraTimestamp';
-import {splitByAvailability} from '@/lib/webcams/availability';
+import {UnavailableResourcesProvider} from '@/components/UnavailableResources';
 
 export const revalidate = 0;
 
@@ -34,20 +31,6 @@ const loadPanels = async () => {
     urlBase,
     active: panelsWithData.filter(({data}) => hasPanelContent(data)),
     empty: panelsWithData.filter(({data}) => !hasPanelContent(data)),
-  };
-};
-
-const loadCameras = async () => {
-  const {available, unavailable} = await splitByAvailability(
-    await getRoadCameras(),
-    ({webcam}) => webcam,
-  );
-  return {
-    available: await Promise.all(available.map(async (item) => ({
-      ...item,
-      ageMinutes: await getCameraAgeMinutes(item.webcam.url, item.webcam.headers),
-    }))),
-    unavailable,
   };
 };
 
@@ -71,10 +54,11 @@ export default async function PmvPage() {
   const [incidents, panels, cameras] = await Promise.all([
     loadOrNull('incidents', getRoadIncidents),
     loadOrNull('panels', loadPanels),
-    loadOrNull('cameras', loadCameras),
+    loadOrNull('cameras', getRoadCameras),
   ]);
 
   return (
+    <UnavailableResourcesProvider>
     <>
       <AutoRefresh interval={REFRESH_INTERVAL}/>
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4">
@@ -99,22 +83,18 @@ export default async function PmvPage() {
           ))}
         </Section>
       )}
-      {(cameras === null || cameras.available.length > 0) && (
+      {(cameras === null || cameras.length > 0) && (
         <Section title="Cámaras">
           {cameras === null && <p role="alert">No se han podido cargar las cámaras.</p>}
-          {cameras?.available.map(({camera, webcam, ageMinutes}) => (
-            <div className="bg-gray-800 rounded-lg shadow-md overflow-hidden" key={camera.idCamara}>
-              <CardTitle category="camera">{renderLocation('Cámara', camera)}</CardTitle>
-              <Link
-                href={`/roads/carousel?camera=${encodeURIComponent(camera.idCamara)}`}
-                prefetch={false}
-                aria-label={`Ampliar cámara ${camera.carretera} PK ${camera.pk}`}
-                className="block relative text-center"
-              >
-                <WebcamImage webcam={webcam}/>
-              </Link>
-              <WebcamAge ageMinutes={ageMinutes}/>
-            </div>
+          {cameras?.map(({camera, webcam}) => (
+            <WebcamCard
+              key={camera.idCamara}
+              webcam={webcam}
+              title={renderLocation('Cámara', camera)}
+              href={`/roads/carousel?camera=${encodeURIComponent(camera.idCamara)}`}
+              linkLabel={`Ampliar cámara ${camera.carretera} PK ${camera.pk}`}
+              prefetch={false}
+            />
           ))}
         </Section>
       )}
@@ -122,12 +102,10 @@ export default async function PmvPage() {
         panels={panels?.empty.map(({panel}) => ({
           id: `pmv-${panel.idPMV}`,
           label: renderLocation('PMV', panel),
-        }))}
-        cameras={cameras?.unavailable.map(({camera}) => ({
-          id: `camera-${camera.idCamara}`,
-          label: renderLocation('Cámara', camera),
+          reason: 'El panel no tiene un mensaje activo.',
         }))}
       />
     </>
+    </UnavailableResourcesProvider>
   );
 }

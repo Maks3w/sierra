@@ -1,0 +1,482 @@
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+
+const {createWorkerMock, recognizeMock, sharpMock} = vi.hoisted(() => ({
+  createWorkerMock: vi.fn(),
+  recognizeMock: vi.fn(),
+  sharpMock: vi.fn(),
+}));
+
+vi.mock('sharp', () => ({default: sharpMock}));
+vi.mock('tesseract.js', () => ({
+  createWorker: createWorkerMock,
+  PSM: {SINGLE_LINE: 7, SINGLE_WORD: 8, SINGLE_BLOCK: 6, SPARSE_TEXT: 11},
+}));
+
+import {
+  getCameraAgeMinutes,
+  getCameraFreshness,
+  getCameraTimestampInfoForImage,
+} from './cameraTimestamp';
+
+const pipeline = {
+  metadata: vi.fn(),
+  extract: vi.fn(),
+  resize: vi.fn(),
+  grayscale: vi.fn(),
+  normalize: vi.fn(),
+  threshold: vi.fn(),
+  negate: vi.fn(),
+  png: vi.fn(),
+  toBuffer: vi.fn(),
+};
+
+const worker = {
+  setParameters: vi.fn(),
+  recognize: recognizeMock,
+};
+
+const dgtUrl = (id: string) => `https://etraffic.dgt.es/camarasEtraffic/${id}.jpg`;
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-12-31T15:30:00.000Z'));
+  vi.clearAllMocks();
+  pipeline.metadata.mockResolvedValue({width: 200, height: 100});
+  pipeline.extract.mockReturnValue(pipeline);
+  pipeline.resize.mockReturnValue(pipeline);
+  pipeline.grayscale.mockReturnValue(pipeline);
+  pipeline.normalize.mockReturnValue(pipeline);
+  pipeline.threshold.mockReturnValue(pipeline);
+  pipeline.negate.mockReturnValue(pipeline);
+  pipeline.png.mockReturnValue(pipeline);
+  pipeline.toBuffer.mockResolvedValue(Buffer.from('processed image'));
+  sharpMock.mockReturnValue(pipeline);
+  createWorkerMock.mockResolvedValue(worker);
+  recognizeMock.mockResolvedValue({data: {text: '31/12/2026 16:20:00'}});
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe('camera timestamps for exact image bytes', () => {
+  it('marks a year-only OCR discrepancy as uncertain without correcting the reading', async () => {
+    recognizeMock.mockResolvedValue({data: {text: '31/12/2020 16:20:00'}});
+
+    const result = await getCameraTimestampInfoForImage(
+      dgtUrl('92003'),
+      Buffer.from('year misread image'),
+    );
+
+    expect(result).toMatchObject({
+      timestamp: Date.parse('2020-12-31T15:20:00.000Z'),
+      source: 'ocr',
+      classification: 'uncertain',
+      uncertaintyReason: 'single-component',
+      ocrReading: '31/12/2020 16:20:00',
+    });
+  });
+
+  it('assesses OCR against the explicitly supplied capture time', async () => {
+    vi.setSystemTime(new Date('2028-12-31T15:30:00.000Z'));
+
+    const result = await getCameraTimestampInfoForImage(
+      dgtUrl('92030'),
+      Buffer.from('fixed evaluation time'),
+      undefined,
+      new Date('2026-12-31T15:30:00.000Z'),
+    );
+
+    expect(result).toMatchObject({
+      timestamp: Date.parse('2026-12-31T15:20:00.000Z'),
+      classification: 'assessed',
+      uncertaintyReason: null,
+    });
+  });
+
+  it('marks incompatible OCR groups uncertain even when a group is future-dated', async () => {
+    let recognitionIndex = 0;
+    recognizeMock.mockImplementation(async () => {
+      recognitionIndex += 1;
+      return {
+        data: {
+          text: recognitionIndex <= 5
+            ? '31/12/2026 16:20:00'
+            : '01/01/2027 16:20:00',
+        },
+      };
+    });
+
+    const result = await getCameraTimestampInfoForImage(
+      dgtUrl('92004'),
+      Buffer.from('conflicting OCR image'),
+    );
+
+    expect(result).toMatchObject({
+      timestamp: Date.parse('2026-12-31T15:20:00.000Z'),
+      classification: 'uncertain',
+      uncertaintyReason: 'conflicting-readings',
+      ocrReading: '31/12/2026 16:20:00',
+    });
+  });
+
+  it('groups timestamp readings within one minute as one capture', async () => {
+    let recognitionIndex = 0;
+    recognizeMock.mockImplementation(async () => {
+      recognitionIndex += 1;
+      return {
+        data: {
+          text: recognitionIndex <= 5
+            ? '31/12/2026 16:20:00'
+            : '31/12/2026 16:21:00',
+        },
+      };
+    });
+
+    const result = await getCameraTimestampInfoForImage(
+      dgtUrl('92008'),
+      Buffer.from('same capture variants'),
+    );
+
+    expect(result).toMatchObject({
+      timestamp: Date.parse('2026-12-31T15:20:00.000Z'),
+      classification: 'assessed',
+      uncertaintyReason: null,
+    });
+  });
+
+  it('marks a 07:30 reading uncertain when one hour substitution matches 17:30', async () => {
+    recognizeMock.mockResolvedValue({data: {text: '31/12/2026 07:30:00'}});
+    vi.setSystemTime(new Date('2026-12-31T16:43:00.000Z'));
+
+    const result = await getCameraTimestampInfoForImage(
+      dgtUrl('92009'),
+      Buffer.from('hour digit misread'),
+    );
+
+    expect(result).toMatchObject({
+      timestamp: Date.parse('2026-12-31T06:30:00.000Z'),
+      classification: 'uncertain',
+      uncertaintyReason: 'single-component',
+      ocrReading: '31/12/2026 07:30:00',
+    });
+  });
+
+  it('detects a year mismatch across the local new-year boundary', async () => {
+    recognizeMock.mockResolvedValue({data: {text: '01/01/2026 00:30:00'}});
+    vi.setSystemTime(new Date('2026-12-31T23:40:00.000Z'));
+
+    const result = await getCameraTimestampInfoForImage(
+      dgtUrl('92012'),
+      Buffer.from('new year OCR mismatch'),
+    );
+
+    expect(result).toMatchObject({
+      timestamp: Date.parse('2025-12-31T23:30:00.000Z'),
+      classification: 'uncertain',
+      uncertaintyReason: 'single-component',
+    });
+  });
+
+  it('compares local dates correctly across the spring daylight-saving change', async () => {
+    recognizeMock.mockResolvedValue({data: {text: '28/03/2026 03:15:00'}});
+    vi.setSystemTime(new Date('2026-03-29T01:15:00.000Z'));
+
+    const result = await getCameraTimestampInfoForImage(
+      dgtUrl('92013'),
+      Buffer.from('DST boundary OCR mismatch'),
+    );
+
+    expect(result).toMatchObject({
+      timestamp: Date.parse('2026-03-28T02:15:00.000Z'),
+      classification: 'uncertain',
+      uncertaintyReason: 'single-component',
+    });
+  });
+
+  it('checks both valid instants during the repeated autumn hour', async () => {
+    recognizeMock.mockResolvedValue({data: {text: '25/10/2026 01:30:00'}});
+    vi.setSystemTime(new Date('2026-10-25T00:30:00.000Z'));
+
+    const result = await getCameraTimestampInfoForImage(
+      dgtUrl('92016'),
+      Buffer.from('repeated DST hour OCR mismatch'),
+    );
+
+    expect(result).toMatchObject({
+      timestamp: Date.parse('2026-10-24T23:30:00.000Z'),
+      classification: 'uncertain',
+      uncertaintyReason: 'single-component',
+    });
+  });
+
+  it('keeps an older reading assessed when no single component makes it current', async () => {
+    recognizeMock.mockResolvedValue({data: {text: '30/10/2026 16:20:00'}});
+
+    const result = await getCameraTimestampInfoForImage(
+      dgtUrl('92010'),
+      Buffer.from('older but distinct date'),
+    );
+
+    expect(result).toMatchObject({
+      timestamp: Date.parse('2026-10-30T15:20:00.000Z'),
+      classification: 'assessed',
+      uncertaintyReason: null,
+    });
+  });
+
+  it('prefers a complete date over time-only OCR candidates', async () => {
+    let recognitionIndex = 0;
+    recognizeMock.mockImplementation(async () => {
+      recognitionIndex += 1;
+      return {
+        data: {
+          text: recognitionIndex === 1
+            ? '17:30:12'
+            : '31/12/2026 16:20:00',
+        },
+      };
+    });
+
+    const result = await getCameraTimestampInfoForImage(
+      'https://meteosierra.com/cams/telegrafo/webcam.jpg',
+      Buffer.from('complete date and clock'),
+    );
+
+    expect(result).toMatchObject({
+      timestamp: Date.parse('2026-12-31T15:20:00.000Z'),
+      source: 'ocr',
+      classification: 'assessed',
+    });
+  });
+
+  it('does not fall back to a time-only reading when a complete date is invalidly future-dated', async () => {
+    let recognitionIndex = 0;
+    recognizeMock.mockImplementation(async () => {
+      recognitionIndex += 1;
+      return {
+        data: {
+          text: recognitionIndex === 1
+            ? '01/01/2027 17:30:00'
+            : '17:30:00',
+        },
+      };
+    });
+
+    const result = await getCameraTimestampInfoForImage(
+      'https://meteosierra.com/cams/telegrafo/webcam.jpg',
+      Buffer.from('future full date and time-only variants'),
+    );
+
+    expect(result).toBeNull();
+  });
+
+  it('uses the existing DGT full-image fallback when cropped OCR finds no date', async () => {
+    let recognitionIndex = 0;
+    recognizeMock.mockImplementation(async () => {
+      recognitionIndex += 1;
+      return {
+        data: {
+          text: recognitionIndex === 10 ? '31/12/2026 16:20:00' : '',
+        },
+      };
+    });
+
+    const result = await getCameraTimestampInfoForImage(
+      dgtUrl('92014'),
+      Buffer.from('DGT full-frame backup'),
+    );
+
+    expect(result).toMatchObject({
+      source: 'ocr',
+      classification: 'assessed',
+      timestamp: Date.parse('2026-12-31T15:20:00.000Z'),
+    });
+    expect(recognitionIndex).toBe(10);
+  });
+
+  it('preserves the DGT out-of-service result', async () => {
+    let recognitionIndex = 0;
+    recognizeMock.mockImplementation(async () => {
+      recognitionIndex += 1;
+      return {
+        data: {
+          text: recognitionIndex === 11 ? 'IMAGEN NO DISPONIBLE' : '',
+        },
+      };
+    });
+
+    const result = await getCameraTimestampInfoForImage(
+      dgtUrl('92015'),
+      Buffer.from('DGT unavailable placeholder'),
+    );
+
+    expect(result).toMatchObject({
+      timestamp: null,
+      source: null,
+      classification: 'assessed',
+      uncertaintyReason: null,
+      outOfService: true,
+    });
+    expect(recognitionIndex).toBe(11);
+  });
+
+  it('keeps a time-only OCR reading unverified without inferring a capture date', async () => {
+    recognizeMock.mockResolvedValue({data: {text: '17:30:12'}});
+
+    const result = await getCameraTimestampInfoForImage(
+      'https://meteosierra.com/cams/telegrafo/webcam.jpg',
+      Buffer.from('time-only image'),
+    );
+
+    expect(result).toMatchObject({
+      timestamp: null,
+      source: 'ocr-time-only',
+      classification: 'uncertain',
+      uncertaintyReason: 'time-only',
+      ocrTime: '17:30:12',
+      ocrReading: '17:30:12',
+    });
+  });
+
+  it('classifies a matching but very old date as uncertain', async () => {
+    recognizeMock.mockResolvedValue({data: {text: '01/03/2020 11:30:00'}});
+
+    const result = await getCameraTimestampInfoForImage(
+      dgtUrl('92005'),
+      Buffer.from('very old image'),
+    );
+
+    expect(result).toMatchObject({
+      classification: 'uncertain',
+      uncertaintyReason: 'very-old',
+      timestamp: Date.parse('2020-03-01T10:30:00.000Z'),
+    });
+  });
+
+  it('reevaluates cached OCR when time passes without repeating recognition', async () => {
+    recognizeMock.mockResolvedValue({data: {text: '31/12/2026 16:20:00'}});
+    vi.setSystemTime(new Date('2026-12-31T16:19:00.000Z'));
+    const url = dgtUrl('92006');
+    const image = Buffer.from('same image over time');
+
+    const firstResult = await getCameraTimestampInfoForImage(url, image);
+    const recognitionCount = recognizeMock.mock.calls.length;
+    vi.setSystemTime(new Date(Date.now() + 2 * 60_000));
+    const laterResult = await getCameraTimestampInfoForImage(url, image);
+
+    expect(firstResult?.classification).toBe('assessed');
+    expect(laterResult).toMatchObject({
+      classification: 'uncertain',
+      uncertaintyReason: 'single-component',
+    });
+    expect(recognizeMock).toHaveBeenCalledTimes(recognitionCount);
+  });
+
+  it('passes uncertain OCR through freshness without calculating an age', async () => {
+    recognizeMock.mockResolvedValue({data: {text: '31/12/2020 16:20:00'}});
+    const url = dgtUrl('92011');
+    const fetchMock = vi.fn().mockImplementation(() => new Response(
+      Buffer.from('uncertain snapshot bytes'),
+      {headers: {'content-type': 'image/jpeg'}},
+    ));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const freshness = await getCameraFreshness(url);
+    const ageMinutes = await getCameraAgeMinutes(url);
+
+    expect(freshness).toMatchObject({
+      ageMinutes: null,
+      capturedAt: Date.parse('2020-12-31T15:20:00.000Z'),
+      classification: 'uncertain',
+      uncertaintyReason: 'single-component',
+      ocrReading: '31/12/2020 16:20:00',
+    });
+    expect(ageMinutes).toBeNull();
+  });
+
+  it('reuses OCR only when the image hash is identical', async () => {
+    const url = dgtUrl('92001');
+    const firstImage = Buffer.from('first image');
+
+    const firstResult = await getCameraTimestampInfoForImage(url, firstImage);
+    const firstRecognitionCount = recognizeMock.mock.calls.length;
+    const repeatedResult = await getCameraTimestampInfoForImage(url, firstImage);
+
+    expect(repeatedResult).toEqual(firstResult);
+    expect(recognizeMock).toHaveBeenCalledTimes(firstRecognitionCount);
+
+    await getCameraTimestampInfoForImage(url, Buffer.from('changed image'));
+    expect(recognizeMock).toHaveBeenCalledTimes(firstRecognitionCount * 2);
+  });
+
+  it('does not cache OCR failures', async () => {
+    recognizeMock.mockResolvedValue({data: {text: ''}});
+    const url = dgtUrl('92002');
+    const image = Buffer.from('unreadable image');
+
+    expect(await getCameraTimestampInfoForImage(url, image)).toBeNull();
+    const firstRecognitionCount = recognizeMock.mock.calls.length;
+    expect(await getCameraTimestampInfoForImage(url, image)).toBeNull();
+
+    expect(recognizeMock.mock.calls.length).toBeGreaterThan(firstRecognitionCount);
+  });
+
+  it('applies targetHeight, optional normalize, and negate per preprocessing pass', async () => {
+    recognizeMock.mockResolvedValue({data: {text: 'COTA 1800 - 2026-12-31 16:20:00'}});
+
+    const result = await getCameraTimestampInfoForImage(
+      'https://valdesqui.es/~cam/cota1800new.jpg',
+      Buffer.from('valdesqui pass options'),
+    );
+
+    expect(result).toMatchObject({
+      timestamp: Date.parse('2026-12-31T15:20:00.000Z'),
+      classification: 'assessed',
+    });
+    expect(pipeline.resize).toHaveBeenCalledWith({height: 100});
+    expect(pipeline.threshold).toHaveBeenCalledWith(215);
+    expect(pipeline.threshold).toHaveBeenCalledWith(150);
+    expect(pipeline.normalize).toHaveBeenCalledTimes(1);
+    expect(pipeline.negate).toHaveBeenCalledTimes(2);
+  });
+
+  it('ignores impossible far-future OCR outliers when a plausible reading exists', async () => {
+    let recognitionIndex = 0;
+    recognizeMock.mockImplementation(async () => {
+      recognitionIndex += 1;
+      return {
+        data: {
+          text: recognitionIndex === 2
+            ? '31-12-2084 16:20:00'
+            : '31-12-2026 16:20:00',
+        },
+      };
+    });
+
+    const result = await getCameraTimestampInfoForImage(
+      dgtUrl('92040'),
+      Buffer.from('far future outlier image'),
+    );
+
+    expect(result).toMatchObject({
+      timestamp: Date.parse('2026-12-31T15:20:00.000Z'),
+      source: 'ocr',
+      classification: 'assessed',
+      uncertaintyReason: null,
+      ocrReading: '31-12-2026 16:20:00',
+    });
+  });
+
+  it('still rejects the image when only a far-future OCR reading is found', async () => {
+    recognizeMock.mockResolvedValue({data: {text: '31-12-2084 16:20:00'}});
+
+    const result = await getCameraTimestampInfoForImage(
+      dgtUrl('92041'),
+      Buffer.from('only far future reading'),
+    );
+
+    expect(result).toBeNull();
+  });
+});

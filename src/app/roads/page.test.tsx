@@ -1,4 +1,4 @@
-import {render, screen, within} from '@testing-library/react';
+import {fireEvent, render, screen, within} from '@testing-library/react';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 import PmvPage from './page';
 import m601FogIncident from '@/lib/dgt/fixtures/etraffic/m601-fog.2026-12-19.json';
@@ -8,13 +8,11 @@ const {
   getFilteredDataMock,
   getPMVDatosMock,
   getPMVsMock,
-  isUnavailableMock,
 } = vi.hoisted(() => ({
   getCamarasMock: vi.fn(),
   getFilteredDataMock: vi.fn(),
   getPMVDatosMock: vi.fn(),
   getPMVsMock: vi.fn(),
-  isUnavailableMock: vi.fn((url: string) => url.includes('camera-down')),
 }));
 
 vi.mock(import('@/lib/dgt/etrafficApi'), async (importOriginal) => {
@@ -28,22 +26,6 @@ vi.mock(import('@/lib/dgt/etrafficApi'), async (importOriginal) => {
   };
 });
 
-vi.mock('@/lib/webcams/availability', () => ({
-  splitByAvailability: async (items: unknown[], getSource: (item: unknown) => unknown) => {
-    const getUrl = (item: unknown) => {
-      const source = getSource(item);
-      return typeof source === 'string' ? source : (source as {url: string}).url;
-    };
-    return {
-      available: items.filter((item) => !isUnavailableMock(getUrl(item))),
-      unavailable: items.filter((item) => isUnavailableMock(getUrl(item))),
-    };
-  },
-}));
-
-vi.mock('@/lib/webcams/cameraTimestamp', () => ({
-  getCameraAgeMinutes: vi.fn(async () => 3),
-}));
 
 vi.mock('@/components/AutoRefresh', () => ({default: () => null}));
 
@@ -54,8 +36,14 @@ vi.mock('@/components/dgt/DgtPmv', () => ({
 }));
 
 vi.mock('@/components/WebcamImage', () => ({
-  default: ({webcam}: {webcam: {name: string; url: string}}) => (
-    <div data-testid="webcam">{webcam.name}|{webcam.url}</div>
+  default: ({webcam, onAvailabilityChange}: {
+    webcam: {name: string; url: string};
+    onAvailabilityChange?: (available: boolean, reason?: string) => void;
+  }) => (
+    <div data-testid="webcam">
+      {webcam.name}|{webcam.url}
+      <button type="button" onClick={() => onAvailabilityChange?.(false, 'La fuente devolvió HTTP 503.')}>Reportar cámara no disponible</button>
+    </div>
   ),
 }));
 
@@ -216,7 +204,7 @@ describe('PmvPage', () => {
     expect(screen.queryByText('PMV - M-601 PK 30')).toBeNull();
     expect(screen.queryByText(/M-607 PK 30/)).toBeNull();
     expect(screen.getByTestId('dgt-pmv').textContent).toBe('panel-1');
-    expect(screen.getByTestId('webcam').textContent).toBe(
+    expect(screen.getByTestId('webcam').textContent).toContain(
       'M-607|https://etraffic.dgt.es/camarasEtraffic/camera-1.jpg',
     );
   });
@@ -233,7 +221,7 @@ describe('PmvPage', () => {
       .toBe('/roads/carousel?camera=1016');
   });
 
-  it('groups panels without a message and unavailable cameras in one summary', async () => {
+  it('summarizes empty panels without hiding cameras behind a freshness check', async () => {
     const position = {coordX: -3.9, coordY: 40.8, sentido: '-'};
     getCamarasMock.mockResolvedValue({
       camaras: [{idCamara: 'camera-down', carretera: 'M-601', pk: 12.7, ...position}],
@@ -258,13 +246,36 @@ describe('PmvPage', () => {
 
     render(await PmvPage());
 
-    const summary = screen.getByText('2 paneles sin mensaje · 1 cámara no disponible');
+    const summary = screen.getByText('2 paneles sin mensaje');
     const group = summary.closest('details')!;
     expect(group.open).toBe(false);
-    expect(within(group).getAllByRole('listitem', {hidden: true}).map(({textContent}) => textContent))
-      .toEqual(['PMV - M-601 PK 10.8', 'PMV - M-614 PK 1.25', 'Cámara - M-601 PK 12.7']);
+    const unavailableItems = within(group).getAllByRole('listitem', {hidden: true});
+    expect(unavailableItems.map((item) => item.querySelector('a')?.textContent))
+      .toEqual(['PMV - M-601 PK 10.8', 'PMV - M-614 PK 1.25']);
+    expect(unavailableItems.map((item) => item.querySelector('p')?.textContent))
+      .toEqual([
+        'Motivo: El panel no tiene un mensaje activo.',
+        'Motivo: El panel no tiene un mensaje activo.',
+      ]);
     expect(screen.queryByTestId('dgt-pmv')).toBeNull();
-    expect(screen.queryByTestId('webcam')).toBeNull();
+    expect(screen.getByTestId('webcam')).toBeTruthy();
+  });
+
+  it('adds unavailable road cameras to the shared folded list with their location and reason', async () => {
+    getCamarasMock.mockResolvedValue({
+      camaras: [{idCamara: 'camera-down', carretera: 'M-601', pk: 12.7, coordX: -3.9, coordY: 40.8, sentido: '-'}],
+      urlBase: 'https://etraffic.dgt.es/camarasEtraffic/',
+    });
+
+    const {container} = render(await PmvPage());
+    const cameraCard = container.querySelector('div.bg-gray-800') as HTMLDivElement;
+    fireEvent.click(screen.getByText('Reportar cámara no disponible'));
+
+    expect(cameraCard.hidden).toBe(true);
+    expect(screen.getByText('1 cámara no disponible')).toBeTruthy();
+    fireEvent.click(screen.getByText('1 cámara no disponible'));
+    expect(screen.getByRole('link', {name: 'Cámara - M-601 PK 12.7'})).toBeTruthy();
+    expect(screen.getByText('Motivo: La fuente devolvió HTTP 503.')).toBeTruthy();
   });
 
   it('says when there are no incidents', async () => {

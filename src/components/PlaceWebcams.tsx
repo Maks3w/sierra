@@ -1,10 +1,6 @@
-import Link from 'next/link';
-import CardTitle from '@/components/CardTitle';
 import Section from '@/components/Section';
 import UnavailableItems from '@/components/UnavailableItems';
 import WebcamCard from '@/components/WebcamCard';
-import {getCameraAgeMinutes} from '@/lib/webcams/cameraTimestamp';
-import {splitByAvailability} from '@/lib/webcams/availability';
 import type {Place} from '@/types/Places';
 
 interface PlaceWebcamsProps {
@@ -12,42 +8,44 @@ interface PlaceWebcamsProps {
 }
 
 export function PlaceWebcamsFallback({place}: PlaceWebcamsProps) {
-  return (
-    <Section title="Cámaras">
-      {place.webcams.map(({name}) => (
-        <div className="bg-gray-800 rounded-lg shadow-md overflow-hidden" key={name}>
-          <CardTitle category="camera">{name}</CardTitle>
-          <div className="aspect-video animate-pulse bg-gray-700/50"/>
-        </div>
-      ))}
-    </Section>
-  );
+  const unavailable = place.webcams.filter(({unavailableReason}) => unavailableReason);
+
+  return <UnavailableItems
+    cameras={unavailable.map((webcam) => ({
+      id: webcam.name,
+      label: webcam.name,
+      reason: webcam.unavailableReason,
+    }))}
+  />;
 }
 
-export default async function PlaceWebcams({place}: PlaceWebcamsProps) {
-  const {available, unavailable} = await splitByAvailability(
+export default function PlaceWebcams({place}: PlaceWebcamsProps) {
+  const webcams = place.webcams
     // The carousel opens by position in the full list, so keep the original index.
-    place.webcams.map((webcam, index) => ({webcam, index})),
-    ({webcam}) => webcam,
-  );
-  const ageMinutes = await Promise.all(available.map(({webcam}) => (
-    getCameraAgeMinutes(webcam.url, webcam.headers)
-  )));
+    .map((webcam, index) => ({webcam, index}))
+    .filter(({webcam}) => !webcam.unavailableReason);
+  const unavailable = place.webcams
+    .filter(({unavailableReason}) => unavailableReason)
+    .map((webcam) => ({
+      id: webcam.name,
+      label: webcam.name,
+      reason: webcam.unavailableReason,
+    }));
 
   return (
     <>
-      {available.length > 0 && (
+      {webcams.length > 0 && (
         <Section title="Cámaras">
-          {available.map(({webcam, index}, position) => (
-            <Link key={webcam.name} href={`/carousel?place=${place.name}&index=${index}`}>
-              <WebcamCard webcam={webcam} ageMinutes={ageMinutes[position]}/>
-            </Link>
+          {webcams.map(({webcam, index}) => (
+            <WebcamCard
+              key={webcam.name}
+              webcam={webcam}
+              href={`/carousel?place=${place.name}&index=${index}`}
+            />
           ))}
         </Section>
       )}
-      <UnavailableItems
-        cameras={unavailable.map(({webcam}) => ({id: webcam.name, label: webcam.name}))}
-      />
+      <UnavailableItems cameras={unavailable}/>
     </>
   );
 }

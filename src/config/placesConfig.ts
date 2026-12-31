@@ -231,6 +231,7 @@ const places: Place[] = [
         refreshInterval: 5,
         delayTime: 0,
         url: 'https://valdesqui.es/~cam/estadiumnew.jpg',
+        unavailableReason: 'La cámara está fuera de servicio.',
       }
     ],
     socialNetwork: {
