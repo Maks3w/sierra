@@ -160,9 +160,7 @@ export const assessImageTimestampRecognition = (
     const selectedTimestamp = new Date(selected.timestamp);
     let uncertaintyReason: ImageTimestampUncertaintyReason | null = null;
 
-    if (groups.length > 1) {
-      uncertaintyReason = 'conflicting-readings';
-    } else if (
+    if (
       !isImageTimestampRecent(selectedTimestamp, now, freshness) &&
       hasSingleComponentCorrection(selectedTimestamp, now, timeZone, freshness)
     ) {

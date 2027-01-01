@@ -97,7 +97,7 @@ describe('camera timestamps for exact image bytes', () => {
     });
   });
 
-  it('marks incompatible OCR groups uncertain even when a group is future-dated', async () => {
+  it('assesses the selected OCR group even when another group is future-dated', async () => {
     let recognitionIndex = 0;
     recognizeMock.mockImplementation(async () => {
       recognitionIndex += 1;
@@ -117,8 +117,8 @@ describe('camera timestamps for exact image bytes', () => {
 
     expect(result).toMatchObject({
       timestamp: Date.parse('2026-12-31T15:20:00.000Z'),
-      classification: 'uncertain',
-      uncertaintyReason: 'conflicting-readings',
+      classification: 'assessed',
+      uncertaintyReason: null,
       ocrReading: '31/12/2026 16:20:00',
     });
   });

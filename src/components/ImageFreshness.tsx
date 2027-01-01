@@ -212,7 +212,6 @@ function FreshnessTicker({
           : minuteTicks === 0 && initialStatus
             ? initialStatus
             : getStatus(elapsedMinutes, freshUntilMinutes, hideAfterMinutes);
-  const isConflict = isUncertain && uncertaintyReason === 'conflicting-readings';
   const statusLabel = status === 'unavailable'
     ? 'No disponible'
     : status === 'fresh'
@@ -220,7 +219,7 @@ function FreshnessTicker({
       : status === 'delayed'
         ? 'Antigua'
         : status === 'uncertain'
-          ? isConflict ? 'Dudosa' : 'Pos. antigua'
+          ? 'Pos. antigua'
           : status === 'unknown'
             ? verificationStatus === 'verifying' ? 'Verificando…' : 'Sin verificar'
             : 'Sin servicio';
@@ -265,9 +264,7 @@ function FreshnessTicker({
           aria-expanded={detailsOpen}
           aria-controls={detailsId}
           aria-label={status === 'uncertain'
-            ? isConflict
-              ? 'Dudosa. Lecturas OCR en conflicto. Consultar detalles.'
-              : 'Pos. antigua. Posiblemente desactualizada. Consultar detalles.'
+            ? 'Pos. antigua. Posiblemente desactualizada. Consultar detalles.'
             : undefined}
           onClick={() => setDetailsOpen((open) => !open)}
           className={`shrink-0 rounded px-2 py-1 text-xs font-semibold text-white hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${statusColor}`}
@@ -296,9 +293,7 @@ function FreshnessTicker({
               <dd>
                 {uncertaintyReason === 'time-only'
                   ? 'Sin verificar'
-                  : isConflict
-                    ? 'Lecturas OCR en conflicto'
-                    : 'Posiblemente desactualizada'}
+                  : 'Posiblemente desactualizada'}
               </dd>
               <dt>Lectura OCR</dt>
               <dd>

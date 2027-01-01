@@ -1,7 +1,6 @@
 export type ImageTimestampSource = 'ocr' | 'ocr-time-only' | 'last-modified';
 export type ImageTimestampClassification = 'assessed' | 'uncertain';
 export type ImageTimestampUncertaintyReason =
-  | 'conflicting-readings'
   | 'single-component'
   | 'very-old'
   | 'time-only';

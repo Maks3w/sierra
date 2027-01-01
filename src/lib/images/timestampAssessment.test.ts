@@ -46,9 +46,10 @@ describe('timestamp assessment', () => {
     });
   });
 
-  it('marks separated OCR candidate groups as uncertain', () => {
+  it('assesses the selected OCR group even when other groups disagree', () => {
     const recognition: TimestampRecognition = {
       completeCandidates: [
+        {timestamp: NOW.getTime() - 10 * 60_000, reading: '16:20'},
         {timestamp: NOW.getTime() - 10 * 60_000, reading: '16:20'},
         {timestamp: NOW.getTime() - 40 * 60_000, reading: '15:50'},
       ],
@@ -56,8 +57,9 @@ describe('timestamp assessment', () => {
     };
 
     expect(assessTimestampRecognition(recognition, NOW, 'Europe/Madrid', freshness)).toMatchObject({
-      classification: 'uncertain',
-      uncertaintyReason: 'conflicting-readings',
+      timestamp: NOW.getTime() - 10 * 60_000,
+      classification: 'assessed',
+      uncertaintyReason: null,
     });
   });
 });

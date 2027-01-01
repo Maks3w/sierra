@@ -153,15 +153,13 @@ describe('ImageFreshness', () => {
     expect(screen.queryByText('Hace 59 min')).toBeNull();
   });
 
-  it('distinguishes conflicting OCR readings from possibly outdated images', () => {
+  it('uses the selected OCR reading age instead of showing an OCR conflict', () => {
     render(
       <ImageFreshness
-        ageMinutes={null}
+        ageMinutes={10}
         capturedAt={Date.parse('2026-12-31T21:03:58.000Z')}
         captureSource="ocr"
-        classification="uncertain"
-        uncertaintyReason="conflicting-readings"
-        ocrReading="31-12-2026 22:03:58"
+        classification="assessed"
         freshUntilMinutes={15}
         hideAfterMinutes={60}
         titleCategory="camera"
@@ -171,15 +169,12 @@ describe('ImageFreshness', () => {
       </ImageFreshness>,
     );
 
-    const statusButton = screen.getByRole('button', {
-      name: 'Dudosa. Lecturas OCR en conflicto. Consultar detalles.',
-    });
-    expect(statusButton.textContent).toContain('Dudosa');
+    const statusButton = screen.getByRole('button', {name: /En plazo/});
+    expect(statusButton.textContent).toContain('En plazo');
     fireEvent.click(statusButton);
 
-    expect(screen.getByText('Lecturas OCR en conflicto')).toBeTruthy();
-    expect(screen.queryByText('Posiblemente desactualizada')).toBeNull();
-    expect(screen.getByText('31-12-2026 22:03:58 (OCR)')).toBeTruthy();
+    expect(screen.queryByText('Lecturas OCR en conflicto')).toBeNull();
+    expect(screen.getByText('Hace 10 min')).toBeTruthy();
   });
 
   it('keeps an image visible and marks it stale after the maximum useful age', () => {
