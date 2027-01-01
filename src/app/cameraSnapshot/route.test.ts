@@ -57,19 +57,26 @@ describe('/cameraSnapshot', () => {
     expect(getCameraSnapshotMock).toHaveBeenCalledWith(cameraUrl, undefined);
   });
 
-  it('allows only the fixed DGT camera path shape for dynamic road cameras', async () => {
-    const cameraUrl = 'https://etraffic.dgt.es/camarasEtraffic/1016.jpg';
+  it('rebuilds dynamic camera URLs from configured origins and validated paths', async () => {
+    const cameraUrl = 'HTTPS://ETRAFFIC.DGT.ES:443/camarasEtraffic/1016.jpg';
+    const resolvedCameraUrl = 'https://etraffic.dgt.es/camarasEtraffic/1016.jpg';
     const response = await GET(new Request(
       `http://localhost/cameraSnapshot?url=${encodeURIComponent(cameraUrl)}`,
     ));
-    const queryInjection = await GET(new Request(
-      `http://localhost/cameraSnapshot?url=${encodeURIComponent(`${cameraUrl}?redirect=https://evil.example`)}`,
-    ));
+    const rejectedUrls = [
+      'https://etraffic.dgt.es/camarasEtraffic/1016.jpg?redirect=https://evil.example',
+      'https://user@etraffic.dgt.es/camarasEtraffic/1016.jpg',
+      'https://etraffic.dgt.es:8443/camarasEtraffic/1016.jpg',
+      'https://etraffic.dgt.es/camarasEtraffic/../private.jpg',
+    ];
+    const rejectedResponses = await Promise.all(rejectedUrls.map((url) => GET(new Request(
+      `http://localhost/cameraSnapshot?url=${encodeURIComponent(url)}`,
+    ))));
 
     expect(response.status).toBe(200);
-    expect(queryInjection.status).toBe(403);
+    expect(rejectedResponses.map(({status}) => status)).toEqual([403, 403, 403, 403]);
     expect(getCameraSnapshotMock).toHaveBeenCalledTimes(1);
-    expect(getCameraSnapshotMock).toHaveBeenCalledWith(cameraUrl, undefined);
+    expect(getCameraSnapshotMock).toHaveBeenCalledWith(resolvedCameraUrl, undefined);
   });
 
   it('returns a gateway error when the upstream snapshot cannot be read', async () => {
@@ -81,8 +88,9 @@ describe('/cameraSnapshot', () => {
     expect(response.status).toBe(502);
   });
 
-  it('verifies the exact submitted image only for configured camera destinations', async () => {
-    const cameraUrl = 'https://valdesqui.es/~cam/parkingnew.jpg';
+  it('verifies images only for allowed camera destinations and uses the resolved URL', async () => {
+    const cameraUrl = 'HTTPS://ETRAFFIC.DGT.ES:443/camarasEtraffic/1016.jpg';
+    const resolvedCameraUrl = 'https://etraffic.dgt.es/camarasEtraffic/1016.jpg';
     const image = Buffer.from('loaded camera image');
     const response = await POST(new Request(
       `http://localhost/cameraSnapshot?url=${encodeURIComponent(cameraUrl)}`,
@@ -109,7 +117,7 @@ describe('/cameraSnapshot', () => {
       ocrReading: '31/12/2026 16:20:00',
     });
     expect(getCameraTimestampInfoForImageMock).toHaveBeenCalledWith(
-      cameraUrl,
+      resolvedCameraUrl,
       image,
       snapshot.lastModified,
     );
