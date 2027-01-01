@@ -28,6 +28,8 @@ export const retrieveImage = async (
     }
 
     const requestUrl = new URL(url.pathname, settings.origin);
+    const query = url.search.slice(1);
+    if (/^(?:\d+|t=\d+)$/.test(query)) requestUrl.search = `?${query}`;
     if (cacheBust) requestUrl.searchParams.set('t', String(Date.now()));
 
     const maxBytes = settings.maxImageBytes;

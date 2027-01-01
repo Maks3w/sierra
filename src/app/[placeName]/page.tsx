@@ -83,7 +83,7 @@ export default async function Home({params}: {
           ]}
         />
       </div>
-      <Suspense fallback={<PlaceWebcamsFallback place={selectedPlace}/>}>
+      <Suspense fallback={<PlaceWebcamsFallback/>}>
         <PlaceWebcams place={selectedPlace}/>
       </Suspense>
       {(infoNieve || socialNetwork.twitter) && <Section

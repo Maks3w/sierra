@@ -63,6 +63,18 @@ describe('safe image retrieval', () => {
     );
   });
 
+  it('preserves the supported timestamp query parameter', async () => {
+    fetchMock.mockResolvedValue(new Response(Buffer.from('image bytes'), {
+      headers: {'content-type': 'image/jpeg'},
+    }));
+
+    await retrieveImage('https://etraffic.dgt.es/camarasEtraffic/1016.jpg?t=123');
+
+    expect(String(fetchMock.mock.calls[0][0])).toBe(
+      'https://etraffic.dgt.es/camarasEtraffic/1016.jpg?t=123',
+    );
+  });
+
   it('rejects non-image responses and uses only configured fallbacks for missing content types', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     fetchMock.mockResolvedValueOnce(new Response('not an image', {
