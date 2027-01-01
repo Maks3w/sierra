@@ -183,6 +183,7 @@ describe('camera timestamps', () => {
     )).resolves.toEqual({
       ageMinutes: 12,
       capturedAt,
+      lastModified: new Date(capturedAt).toUTCString(),
       hideAfterMinutes: 60,
       captureSource: 'last-modified',
       classification: 'assessed',

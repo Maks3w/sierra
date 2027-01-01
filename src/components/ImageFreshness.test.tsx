@@ -8,6 +8,49 @@ afterEach(() => {
 });
 
 describe('ImageFreshness', () => {
+  it('shows Last-Modified in the same date format as OCR in the details dropdown', () => {
+    const lastModified = 'Wed, 31 Dec 2026 15:20:00 GMT';
+    render(
+      <ImageFreshness
+        ageMinutes={5}
+        capturedAt={Date.parse(lastModified)}
+        captureSource="last-modified"
+        lastModified={lastModified}
+        freshUntilMinutes={10}
+        hideAfterMinutes={60}
+        titleCategory="camera"
+        title="Cámara de prueba"
+      >
+        <div role="img" aria-label="Cámara de prueba"/>
+      </ImageFreshness>,
+    );
+
+    fireEvent.click(screen.getByRole('button', {name: /En plazo/}));
+
+    expect(screen.getByText('Last-Modified')).toBeTruthy();
+    expect(screen.getByText('31/12/2026 16:20:00')).toBeTruthy();
+  });
+
+  it('keeps an unparseable Last-Modified value visible', () => {
+    const lastModified = 'fecha no válida';
+    render(
+      <ImageFreshness
+        ageMinutes={5}
+        lastModified={lastModified}
+        freshUntilMinutes={10}
+        hideAfterMinutes={60}
+        titleCategory="camera"
+        title="Cámara de prueba"
+      >
+        <div role="img" aria-label="Cámara de prueba"/>
+      </ImageFreshness>,
+    );
+
+    fireEvent.click(screen.getByRole('button', {name: /En plazo/}));
+
+    expect(screen.getByText(lastModified)).toBeTruthy();
+  });
+
   it('shows a time-only OCR reading as unverified without inferring a date', () => {
     render(
       <ImageFreshness

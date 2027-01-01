@@ -115,6 +115,7 @@ describe('/cameraSnapshot', () => {
       classification: 'assessed',
       uncertaintyReason: null,
       ocrReading: '31/12/2026 16:20:00',
+      lastModified: snapshot.lastModified,
     });
     expect(getCameraTimestampInfoForImageMock).toHaveBeenCalledWith(
       resolvedCameraUrl,

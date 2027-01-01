@@ -49,6 +49,7 @@ export default function WeatherImageCardView({weather, placeName, imageUrl, isPr
           ageMinutes={freshness.ageMinutes}
           capturedAt={freshness.capturedAt}
           captureSource={freshness.captureSource}
+          lastModified={freshness.lastModified}
           classification={freshness.classification}
           uncertaintyReason={freshness.uncertaintyReason}
           ocrReading={freshness.ocrReading}

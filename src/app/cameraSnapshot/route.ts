@@ -86,5 +86,11 @@ export async function POST(request: Request) {
     image,
     request.headers.get('x-camera-last-modified'),
   );
-  return Response.json(timestampInfo, {headers: {'Cache-Control': 'no-store'}});
+  const lastModified = request.headers.get('x-camera-last-modified');
+  return Response.json(
+    timestampInfo
+      ? {...timestampInfo, ...(lastModified === null ? {} : {lastModified})}
+      : null,
+    {headers: {'Cache-Control': 'no-store'}},
+  );
 }

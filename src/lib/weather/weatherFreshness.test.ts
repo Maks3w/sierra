@@ -21,6 +21,7 @@ describe('weather image freshness', () => {
       classification: 'assessed',
       uncertaintyReason: null,
       ocrReading: '31/12/2026 13:01:00',
+      lastModified: 'Wed, 31 Dec 2026 11:01:00 GMT',
     });
     vi.mocked(isCameraTimestampRecent).mockReturnValue(true);
 
@@ -34,6 +35,7 @@ describe('weather image freshness', () => {
       ageMinutes: 59,
       capturedAt: NOW - 59 * 60_000,
       captureSource: 'ocr',
+      lastModified: 'Wed, 31 Dec 2026 11:01:00 GMT',
       classification: 'assessed',
       uncertaintyReason: null,
       ocrReading: '31/12/2026 13:01:00',

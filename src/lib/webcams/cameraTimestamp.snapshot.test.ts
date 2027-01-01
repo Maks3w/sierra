@@ -461,6 +461,21 @@ describe('camera timestamps for exact image bytes', () => {
     expect(recognizeMock.mock.calls.length).toBeGreaterThan(firstRecognitionCount);
   });
 
+  it('retains Last-Modified when OCR cannot recognize a capture date', async () => {
+    recognizeMock.mockResolvedValue({data: {text: ''}});
+    const lastModified = 'Wed, 31 Dec 2026 15:20:00 GMT';
+
+    await expect(getCameraTimestampInfoForImage(
+      dgtUrl('92044'),
+      Buffer.from('image with only HTTP timestamp'),
+      lastModified,
+    )).resolves.toMatchObject({
+      timestamp: null,
+      source: null,
+      lastModified,
+    });
+  });
+
   it('applies targetHeight, optional normalize, and negate per preprocessing pass', async () => {
     recognizeMock.mockResolvedValue({data: {text: 'COTA 1800 - 2026-12-31 16:20:00'}});
 

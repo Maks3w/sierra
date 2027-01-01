@@ -101,6 +101,7 @@ const WebcamCard = ({
   const snapshotFreshness: CameraFreshness = useMemo(() => ({
     ageMinutes: snapshotAgeMinutes,
     capturedAt: snapshot?.timestamp ?? null,
+    lastModified: snapshot?.lastModified ?? null,
     hideAfterMinutes: (
       resolveImagePipelineConfig(new URL(webcam.url))?.freshness.maxAgeMs
       ?? imageTimestampDefaults.freshness.maxAgeMs

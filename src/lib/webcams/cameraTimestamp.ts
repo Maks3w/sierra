@@ -54,6 +54,23 @@ export type CameraSnapshot = RetrievedImage;
 
 export const MAX_CAMERA_IMAGE_BYTES = MAX_IMAGE_BYTES;
 
+const attachLastModified = (
+  timestampInfo: CameraTimestampInfo | null,
+  lastModifiedHeader?: string | null,
+): CameraTimestampInfo | null => {
+  if (lastModifiedHeader == null) return timestampInfo;
+  return timestampInfo
+    ? {...timestampInfo, lastModified: lastModifiedHeader}
+    : {
+      timestamp: null,
+      source: null,
+      lastModified: lastModifiedHeader,
+      classification: 'assessed',
+      uncertaintyReason: null,
+      ocrReading: null,
+    };
+};
+
 export const getCameraTimestampInfoForImage = (
   url: string,
   image: Buffer,
@@ -73,21 +90,28 @@ export const getCameraTimestampInfoForImage = (
     pipelineConfig.unavailableImageHashes.length > 0 &&
     pipelineConfig.unavailableImageHashes.includes(getImageHash())
   ) {
-    return Promise.resolve({
+    return Promise.resolve(attachLastModified({
       timestamp: null,
       source: null,
       classification: 'assessed',
       uncertaintyReason: null,
       ocrReading: null,
       outOfService: true,
-    });
+    }, lastModifiedHeader));
   }
-  if (pipelineConfig.extractor === 'none') return Promise.resolve(null);
+  if (pipelineConfig.extractor === 'none') {
+    return Promise.resolve(attachLastModified(null, lastModifiedHeader));
+  }
 
   if (pipelineConfig.extractor === 'last-modified') {
-    return Promise.resolve(extractLastModifiedTimestamp(lastModifiedHeader));
+    return Promise.resolve(attachLastModified(
+      extractLastModifiedTimestamp(lastModifiedHeader),
+      lastModifiedHeader,
+    ));
   }
-  if (!supportsCameraTimestamp(parsedUrl)) return Promise.resolve(null);
+  if (!supportsCameraTimestamp(parsedUrl)) {
+    return Promise.resolve(attachLastModified(null, lastModifiedHeader));
+  }
 
   const cacheKey = `${url}|${getImageHash()}`;
   const now = assessmentTime ?? new Date();
@@ -99,7 +123,7 @@ export const getCameraTimestampInfoForImage = (
   }
   const cached = timestampCache.get(cacheKey);
   if (useCache && cached && cached.expiresAt > now.getTime()) {
-    return cached.recognition.then((recognition) => (
+    return cached.recognition.then((recognition) => attachLastModified(
       recognition
         ? assessImageTimestampRecognition(
           recognition,
@@ -107,7 +131,8 @@ export const getCameraTimestampInfoForImage = (
           pipelineConfig.timeZone,
           pipelineConfig.freshness,
         )
-        : null
+        : null,
+      lastModifiedHeader,
     ));
   }
 
@@ -123,7 +148,7 @@ export const getCameraTimestampInfoForImage = (
       recognition,
     });
   }
-  return recognition.then((result) => (
+  return recognition.then((result) => attachLastModified(
     result
       ? assessImageTimestampRecognition(
         result,
@@ -131,7 +156,8 @@ export const getCameraTimestampInfoForImage = (
         pipelineConfig.timeZone,
         pipelineConfig.freshness,
       )
-      : null
+      : null,
+    lastModifiedHeader,
   ));
 };
 
@@ -150,14 +176,18 @@ export const getCameraTimestampInfo = async (
   if (pipelineConfig.extractor === 'none' && pipelineConfig.unavailableImageHashes.length === 0) return null;
 
   const snapshot = await getCameraSnapshot(url, headers);
-  return snapshot
-    ? getCameraTimestampInfoForImage(url, snapshot.image, snapshot.lastModified)
+  if (!snapshot) return null;
+
+  const timestampInfo = await getCameraTimestampInfoForImage(url, snapshot.image, snapshot.lastModified);
+  return timestampInfo
+    ? {...timestampInfo, lastModified: snapshot.lastModified}
     : null;
 };
 
 export interface CameraFreshness {
   ageMinutes: number | null;
   capturedAt: number | null;
+  lastModified?: string | null;
   hideAfterMinutes: number;
   captureSource: CameraTimestampSource | null;
   classification: CameraTimestampClassification;
@@ -177,6 +207,7 @@ export const getCameraFreshness = async (
   const classification = timestampInfo?.classification ?? 'assessed';
   return {
     capturedAt,
+    lastModified: timestampInfo?.lastModified ?? null,
     ageMinutes: classification === 'uncertain' || capturedAt === null
       ? null
       : Math.max(0, Math.floor((now - capturedAt) / 60_000)),

@@ -15,6 +15,7 @@ interface ImageFreshnessProps {
   ageMinutes: number | null;
   capturedAt?: number | null;
   captureSource?: ImageTimestampSource | null;
+  lastModified?: string | null;
   classification?: ImageTimestampClassification;
   uncertaintyReason?: ImageTimestampUncertaintyReason | null;
   ocrReading?: string | null;
@@ -72,6 +73,33 @@ const getCaptureDateDetail = (
   );
 };
 
+const formatLastModified = (value: string): string => {
+  const timestamp = Date.parse(value);
+  if (!Number.isFinite(timestamp)) return value;
+
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Madrid',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(timestamp);
+  const getPart = (type: string) => parts.find((part) => part.type === type)?.value;
+  const day = getPart('day');
+  const month = getPart('month');
+  const year = getPart('year');
+  const hour = getPart('hour');
+  const minute = getPart('minute');
+  const second = getPart('second');
+
+  return day && month && year && hour && minute && second
+    ? `${day}/${month}/${year} ${hour}:${minute}:${second}`
+    : value;
+};
+
 export default function ImageFreshness(props: ImageFreshnessProps) {
   return <FreshnessTicker {...props}/>;
 }
@@ -80,6 +108,7 @@ function FreshnessTicker({
   ageMinutes,
   capturedAt = null,
   captureSource = null,
+  lastModified = null,
   classification = 'assessed',
   uncertaintyReason = null,
   ocrReading = null,
@@ -246,6 +275,12 @@ function FreshnessTicker({
                   ? 'No disponible'
                   : `Hace ${elapsedMinutes === 0 ? 'menos de 1' : elapsedMinutes} min`}
               </dd>
+            </>
+          )}
+          {lastModified && (
+            <>
+              <dt>Last-Modified</dt>
+              <dd>{formatLastModified(lastModified)}</dd>
             </>
           )}
           {refreshInterval !== undefined && (

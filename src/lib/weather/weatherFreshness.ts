@@ -16,6 +16,7 @@ export interface WeatherImageFreshness {
   status: WeatherImageFreshnessStatus;
   ageMinutes: number | null;
   capturedAt: number | null;
+  lastModified?: string | null;
   captureSource: ImageTimestampSource | null;
   classification: ImageTimestampClassification;
   uncertaintyReason: ImageTimestampUncertaintyReason | null;
@@ -55,6 +56,7 @@ export const getWeatherImageFreshness = async (
       status: 'unknown',
       ageMinutes: null,
       capturedAt: timestampInfo?.timestamp ?? null,
+      ...(timestampInfo?.lastModified ? {lastModified: timestampInfo.lastModified} : {}),
       captureSource,
       classification,
       uncertaintyReason,
@@ -74,6 +76,7 @@ export const getWeatherImageFreshness = async (
       status: 'fresh',
       ageMinutes,
       capturedAt: timestamp,
+      ...(timestampInfo.lastModified ? {lastModified: timestampInfo.lastModified} : {}),
       captureSource,
       classification,
       uncertaintyReason,
@@ -90,6 +93,7 @@ export const getWeatherImageFreshness = async (
       status: 'warning',
       ageMinutes,
       capturedAt: timestamp,
+      ...(timestampInfo.lastModified ? {lastModified: timestampInfo.lastModified} : {}),
       captureSource,
       classification,
       uncertaintyReason,
@@ -105,6 +109,7 @@ export const getWeatherImageFreshness = async (
     status: 'frozen',
     ageMinutes,
     capturedAt: timestamp,
+    ...(timestampInfo.lastModified ? {lastModified: timestampInfo.lastModified} : {}),
     captureSource,
     classification,
     uncertaintyReason,

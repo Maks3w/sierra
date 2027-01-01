@@ -9,6 +9,7 @@ export type ImageTimestampUncertaintyReason =
 export interface ImageTimestampInfo {
   timestamp: number | null;
   source: ImageTimestampSource | null;
+  lastModified?: string | null;
   classification: ImageTimestampClassification;
   uncertaintyReason: ImageTimestampUncertaintyReason | null;
   ocrReading: string | null;
