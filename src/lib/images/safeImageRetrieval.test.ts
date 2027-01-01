@@ -49,6 +49,20 @@ describe('safe image retrieval', () => {
     expect(options.signal).toBeInstanceOf(AbortSignal);
   });
 
+  it('only fetches the configured origin and path, ignoring user-controlled query parameters', async () => {
+    fetchMock.mockResolvedValue(new Response(Buffer.from('image bytes'), {
+      headers: {'content-type': 'image/jpeg'},
+    }));
+
+    await retrieveImage(
+      'https://etraffic.dgt.es/camarasEtraffic/1016.jpg?target=http://127.0.0.1',
+    );
+
+    expect(String(fetchMock.mock.calls[0][0])).toBe(
+      'https://etraffic.dgt.es/camarasEtraffic/1016.jpg',
+    );
+  });
+
   it('rejects non-image responses and uses only configured fallbacks for missing content types', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     fetchMock.mockResolvedValueOnce(new Response('not an image', {

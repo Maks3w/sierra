@@ -667,6 +667,7 @@ export const getImageResourceUrl = (resourceId: string): string => {
 export interface ResolvedImagePipelineConfig {
   resourceId: string;
   providerId: string;
+  origin: string;
   extractor: ImageTimestampExtractor;
   ocr: ResolvedImageOcrConfig | null;
   requestTimeoutMs: number;
@@ -694,7 +695,8 @@ export const resolveImagePipelineConfig = (
     origin === url.origin && pathname.test(url.pathname)
   ));
   const providerId = resource?.providerId ?? dynamicResource?.providerId;
-  if (!providerId) return null;
+  const origin = resource ? new URL(resource.url).origin : dynamicResource?.origin;
+  if (!providerId || !origin) return null;
 
   const provider = providers[providerId];
   if (!provider) return null;
@@ -716,6 +718,7 @@ export const resolveImagePipelineConfig = (
   return {
     resourceId: resourceId ?? dynamicResource!.id,
     providerId,
+    origin,
     extractor: provider.extractor,
     ocr,
     requestTimeoutMs: provider.requestTimeoutMs,

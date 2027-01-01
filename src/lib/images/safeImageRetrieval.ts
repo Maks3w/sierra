@@ -22,11 +22,18 @@ export const retrieveImage = async (
       console.warn(`Image URL is not registered: ${value}`);
       return null;
     }
+    if (url.origin !== settings.origin) {
+      console.warn(`Image URL origin mismatch: ${value}`);
+      return null;
+    }
+
+    const requestUrl = new URL(url.pathname, settings.origin);
+    if (cacheBust) requestUrl.searchParams.set('t', String(Date.now()));
+
     const maxBytes = settings.maxImageBytes;
     const timeoutMs = settings.requestTimeoutMs;
-    if (cacheBust) url.searchParams.set('t', String(Date.now()));
 
-    const response = await fetch(url, {
+    const response = await fetch(requestUrl, {
       headers: {...settings.headers, ...headers},
       cache: 'no-store',
       redirect: 'error',
