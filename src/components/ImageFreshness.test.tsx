@@ -236,7 +236,6 @@ describe('ImageFreshness', () => {
         refreshAttempt={{
           scheduledAt: Date.parse('2026-12-31T16:10:00.000Z'),
           startedAt: Date.parse('2026-12-31T16:12:00.000Z'),
-          completedAt: Date.parse('2026-12-31T16:13:00.000Z'),
           result: 'unchanged',
         }}
       >

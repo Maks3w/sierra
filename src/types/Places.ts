@@ -4,7 +4,6 @@ export interface Webcam {
     providerImage: string;
     url: string;
     imageResourceId?: string;
-    unavailableReason?: string;
 }
 
 export type CameraRefreshAttemptResult =
@@ -20,7 +19,6 @@ export type CameraRefreshAttemptResult =
 export interface CameraRefreshAttempt {
   scheduledAt: number;
   startedAt: number;
-  completedAt: number | null;
   result: CameraRefreshAttemptResult;
   error?: string;
 }

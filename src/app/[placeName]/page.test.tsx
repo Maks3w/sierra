@@ -11,11 +11,10 @@ vi.mock('@/config/imagePipelineConfig', () => ({
       providerImage: 'Test image',
       url: 'https://example.test/camera.jpg',
     }, {
-      name: 'Unavailable camera',
+      name: 'Second camera',
       providerName: 'DGT',
       providerImage: 'Test image',
       url: 'https://example.test/unavailable-camera.jpg',
-      unavailableReason: 'La cámara está fuera de servicio.',
     }],
     infoNieve: 26,
     socialNetwork: {twitter: 'testAccount'},
@@ -31,9 +30,6 @@ vi.mock('@/config/imagePipelineConfig', () => ({
 vi.mock('@/components/PlaceWebcams', () => ({
   default: () => null,
   PlaceWebcamsFallback: () => null,
-  getUnavailableWebcams: (place: {webcams: {name: string; unavailableReason?: string}[]}) => (
-    place.webcams.flatMap((webcam) => webcam.unavailableReason ? [{id: webcam.name, card: <div>{webcam.name}</div>}] : [])
-  ),
 }));
 
 vi.mock('@/components/WebcamCard', () => ({
@@ -56,9 +52,8 @@ describe('PlacePage', () => {
   it('renders representative icons for the place card types', async () => {
     render(await Home({params: Promise.resolve({placeName: 'Test Place'})}));
 
-    expect(screen.getByRole('status').textContent).toBe('1 de 2 cámaras activas · 2 de 2 tarjetas de transporte activas');
-    const unavailableGroup = screen.getByText('Recursos no disponibles').closest('details')!;
-    expect(unavailableGroup.parentElement?.lastElementChild).toBe(unavailableGroup);
+    expect(screen.getByRole('status').textContent).toBe('2 de 2 cámaras activas · 2 de 2 tarjetas de transporte activas');
+    expect(screen.queryByText('Recursos no disponibles')).toBeNull();
 
     const expectedIcons = [
       ['Estación de esquí', '⛷️'],

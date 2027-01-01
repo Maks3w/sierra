@@ -1,4 +1,4 @@
-import PlaceWebcams, {getUnavailableWebcams, PlaceWebcamsFallback} from '@/components/PlaceWebcams';
+import PlaceWebcams, {PlaceWebcamsFallback} from '@/components/PlaceWebcams';
 import InfonieveWidget from '@/components/InfonieveWidget';
 import places from '@/config/imagePipelineConfig';
 import AemetWidget from "@/components/AemetWidget";
@@ -66,7 +66,6 @@ export default async function Home({params}: {
               singularLabel: 'cámara activa',
               pluralLabel: 'cámaras activas',
               total: selectedPlace.webcams.length,
-              unavailableCount: selectedPlace.webcams.filter(({unavailableReason}) => unavailableReason).length,
             },
             {
               category: 'weather',
@@ -143,7 +142,7 @@ export default async function Home({params}: {
           </div>
         ))}
       </Section>}
-      <UnavailableItems cameras={getUnavailableWebcams(selectedPlace)}/>
+      <UnavailableItems/>
     </div>
   );
 

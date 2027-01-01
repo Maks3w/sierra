@@ -86,17 +86,6 @@ describe('webcam availability', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('marks a configured out-of-service camera unavailable without requesting it', async () => {
-    const fetchMock = vi.fn();
-    vi.stubGlobal('fetch', fetchMock);
-
-    expect(await isWebcamAvailable({
-      url: VALDESQUI_CAMERA,
-      unavailableReason: 'La cámara está fuera de servicio.',
-    })).toBe(false);
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
   it('keeps stale Venta Marcelino images available', async () => {
     const url = 'https://meteocercedilla.com/webcams/webcamsur.jpg';
     vi.mocked(getCameraTimestampInfo).mockResolvedValueOnce({

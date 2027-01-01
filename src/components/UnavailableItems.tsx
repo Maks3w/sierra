@@ -12,20 +12,18 @@ export const UNAVAILABLE_RESOURCES_ID = 'unavailable-resources';
 
 interface UnavailableItemsProps {
   panels?: UnavailableItem[];
-  cameras?: UnavailableItem[];
   resources?: UnavailableItem[];
 }
 
-export default function UnavailableItems({panels = [], cameras = [], resources = []}: UnavailableItemsProps) {
+export default function UnavailableItems({panels = [], resources = []}: UnavailableItemsProps) {
   const dynamicItems = useUnavailableResources();
   const dynamicCameras = dynamicItems.filter(({category}) => category === 'camera');
   const dynamicWeather = dynamicItems.filter(({category}) => category === 'weather');
   const dynamicTransport = dynamicItems.filter(({category}) => category === 'transport');
   const dynamicResources = dynamicItems.filter(({category}) => category === 'resource');
-  const allCameras = [...cameras, ...dynamicCameras];
   const otherResources = [...resources, ...dynamicResources];
   const allResources = [...otherResources, ...dynamicWeather, ...dynamicTransport];
-  const items = [...panels, ...allCameras, ...allResources];
+  const items = [...panels, ...dynamicCameras, ...allResources];
   if (items.length === 0) return null;
 
   return (

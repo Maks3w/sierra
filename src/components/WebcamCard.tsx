@@ -16,7 +16,6 @@ interface WebcamCardProps {
   title?: ReactNode;
   linkLabel?: string;
   prefetch?: boolean;
-  availabilityMode?: 'dynamic' | 'fixed';
 }
 
 interface WebcamCardFallbackProps {
@@ -50,7 +49,6 @@ const WebcamCard = ({
   title = webcam.name,
   linkLabel = `Ampliar cámara ${webcam.name}`,
   prefetch = false,
-  availabilityMode = 'dynamic',
 }: WebcamCardProps) => {
   const [snapshot, setSnapshot] = useState<CameraTimestampInfo | null>(null);
   const [snapshotAgeMinutes, setSnapshotAgeMinutes] = useState<number | null>(null);
@@ -167,12 +165,10 @@ const WebcamCard = ({
   ), [freshness, handleAvailabilityChange, handleNextAttemptAt, handleRefreshAttempt, handleSnapshot, href, linkLabel, nextAttemptAt, prefetch, refreshAttempt, refreshGraceMinutes, snapshotFreshness, title, unavailable, verificationStatus, webcam]);
 
   useEffect(() => {
-    if (availabilityMode === 'dynamic') {
-      reportUnavailable(unavailable ? unavailableReason ?? 'La imagen de la cámara no está disponible.' : null, card);
-    }
-  }, [availabilityMode, card, reportUnavailable, unavailable, unavailableReason]);
+    reportUnavailable(unavailable ? unavailableReason ?? 'La imagen de la cámara no está disponible.' : null, card);
+  }, [card, reportUnavailable, unavailable, unavailableReason]);
 
-  return availabilityMode === 'dynamic' && unavailable ? null : card;
+  return unavailable ? null : card;
 };
 
 export default WebcamCard;

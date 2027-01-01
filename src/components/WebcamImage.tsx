@@ -77,7 +77,6 @@ const WebcamImage = ({webcam, className, onSnapshot, onRefreshAttempt, onNextAtt
     if (activeAttempt?.id !== id) return;
     publishRefreshAttempt(id, {
       ...activeAttempt.attempt,
-      completedAt: Date.now(),
       result,
       ...(error ? {error} : {}),
     });
@@ -177,7 +176,6 @@ const WebcamImage = ({webcam, className, onSnapshot, onRefreshAttempt, onNextAtt
     const attempt: CameraRefreshAttempt = {
       scheduledAt,
       startedAt: Date.now(),
-      completedAt: null,
       result: 'pending',
     };
     activeAttemptRef.current = {id: attemptId, attempt};

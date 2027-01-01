@@ -872,7 +872,6 @@ const placeDefinitions: PlaceDefinition[] = [
         providerName: 'Valdesquí',
         providerImage: 'Estadio',
         imageResourceId: 'valdesqui.estadio',
-        unavailableReason: 'La cámara está fuera de servicio.',
       },
     ],
     socialNetwork: {twitter: 'ValdesquiCotos'},
