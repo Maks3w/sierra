@@ -21,7 +21,6 @@ const mockWebcamWithProxy: Webcam = {
   providerName: 'Test Provider',
   providerImage: 'My image with proxy',
   delayTime: 0,
-  needsProxy: true,
 };
 
 beforeEach(() => {

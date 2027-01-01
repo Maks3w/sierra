@@ -1,9 +1,3 @@
-export type CameraTimestampCategory =
-    | "dgt_bottom_right"
-    | "valdesqui_top_timestamp"
-    | "meteocercedilla_top_left"
-    | "meteosierra_top_right";
-
 export interface Webcam {
     name: string;
     providerName: string;
@@ -11,11 +5,11 @@ export interface Webcam {
     refreshInterval: number;
     delayTime: number;
     url: string;
-    timestampCategory?: CameraTimestampCategory;
+    imageResourceId?: string;
     unavailableReason?: string;
-    needsProxy?: boolean;
-    headers?: Record<string, string>;
 }
+
+export type WebcamDefinition = Omit<Webcam, 'url' | 'imageResourceId'> & {imageResourceId: string};
 
 export interface SocialNetwork {
     twitter?: string;
@@ -38,12 +32,20 @@ export interface PublicTransport {
     direction: string;
 }
 
-export interface Weather {
+export interface ImageWeather {
   type: string;
   value: string;
-  needsProxy?: boolean;
-  headers?: Record<string, string>;
+  imageResourceId: string;
 }
+
+export interface WidgetWeather {
+  type: string;
+  value: string;
+  imageResourceId?: never;
+}
+
+export type Weather = ImageWeather | WidgetWeather;
+export type WeatherDefinition = Omit<ImageWeather, 'value'> | WidgetWeather;
 
 export interface Place {
     name: string;
@@ -53,3 +55,8 @@ export interface Place {
     publicTransport: PublicTransport[];
     weather: Weather[];
 }
+
+export type PlaceDefinition = Omit<Place, 'webcams' | 'weather'> & {
+    webcams: WebcamDefinition[];
+    weather: WeatherDefinition[];
+};

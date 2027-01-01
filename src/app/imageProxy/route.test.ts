@@ -1,19 +1,20 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import { GET } from './route';
 import { NextRequest } from 'next/server';
 
-// Mock axios
-vi.mock('axios', () => ({
-  default: {
-    get: vi.fn(),
-  },
-}));
-
-import axios from 'axios';
+const fetchMock = vi.fn();
 
 describe('imageProxy route', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    fetchMock.mockReset().mockResolvedValue(new Response(Buffer.from('fake-image-data'), {
+      headers: {'content-type': 'image/jpeg'},
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   it('returns 400 when URL parameter is missing', async () => {
@@ -25,7 +26,7 @@ describe('imageProxy route', () => {
     expect(json).toEqual({ error: 'URL parameter is required' });
   });
 
-  it('returns 403 when URL is not in the allowed list', async () => {
+  it('returns 403 when URL is not registered for proxying', async () => {
     const request = new NextRequest('http://localhost:3000/imageProxy?url=https://evil.com/webcam.jpg');
     const response = await GET(request);
     const json = await response.json();
@@ -34,40 +35,21 @@ describe('imageProxy route', () => {
     expect(json).toEqual({ error: 'URL not allowed' });
   });
 
-  it('allows URL from placesConfig with needsProxy=true', async () => {
-    // Mock axios response
-    const mockImageData = Buffer.from('fake-image-data');
-    vi.mocked(axios.get).mockResolvedValue({
-      data: mockImageData,
-      status: 200,
-      headers: {
-        'content-type': 'image/jpeg',
-      },
-    });
-
+  it('allows URLs with proxy enabled in the image resource catalog', async () => {
     const allowedUrl = 'https://puertonavacerrada.com/webcam/WEBcamTeleg.jpg';
     const request = new NextRequest(`http://localhost:3000/imageProxy?url=${encodeURIComponent(allowedUrl + '?t=123')}`);
     const response = await GET(request);
 
     expect(response.status).toBe(200);
-    expect(vi.mocked(axios.get)).toHaveBeenCalledWith(
-      allowedUrl + '?t=123',
-      expect.objectContaining({
-        responseType: 'arraybuffer',
-        headers: {},
-        maxRedirects: 0,
-      })
-    );
+    expect(await response.text()).toBe('fake-image-data');
+    expect(String(fetchMock.mock.calls[0][0])).toBe(`${allowedUrl}?t=123`);
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({redirect: 'error', cache: 'no-store'});
   });
 
-  it('allows weather image URLs marked needsProxy in placesConfig', async () => {
-    vi.mocked(axios.get).mockResolvedValue({
-      data: Buffer.from('fake-image-data'),
-      status: 200,
-      headers: {
-        'content-type': 'image/png',
-      },
-    });
+  it('allows weather image URLs with proxy enabled in the image resource catalog', async () => {
+    fetchMock.mockResolvedValueOnce(new Response(Buffer.from('weather-image'), {
+      headers: {'content-type': 'image/png'},
+    }));
 
     const allowedUrl = 'https://meteocercedilla.com/estacion/heatchillcomp.png';
     const urlWithTimestamp = `${allowedUrl}?t=123`;
@@ -76,55 +58,30 @@ describe('imageProxy route', () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toBe('no-store');
-    expect(vi.mocked(axios.get)).toHaveBeenCalledWith(
-      urlWithTimestamp,
-      expect.objectContaining({
-        responseType: 'arraybuffer',
-        headers: {
-          'Referer': 'https://meteocercedilla.com/',
-        },
-      })
-    );
+    expect(response.headers.get('content-type')).toBe('image/png');
+    expect(String(fetchMock.mock.calls[0][0])).toBe(urlWithTimestamp);
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({
+      headers: {'Referer': 'https://meteocercedilla.com/'},
+      redirect: 'error',
+      cache: 'no-store',
+    });
   });
 
-  it('passes custom headers when defined in webcam config', async () => {
-    // Mock axios response
-    const mockImageData = Buffer.from('fake-image-data');
-    vi.mocked(axios.get).mockResolvedValue({
-      data: mockImageData,
-      status: 200,
-      headers: {
-        'content-type': 'image/jpeg',
-      },
-    });
-
+  it('passes custom headers configured for the image resource', async () => {
     const allowedUrl = 'https://meteosierra.com/cams/puerto-de-navacerrada/webcam.jpg';
     const request = new NextRequest(`http://localhost:3000/imageProxy?url=${encodeURIComponent(allowedUrl + '?t=123')}`);
     const response = await GET(request);
 
     expect(response.status).toBe(200);
-    expect(vi.mocked(axios.get)).toHaveBeenCalledWith(
-      allowedUrl + '?t=123',
-      expect.objectContaining({
-        responseType: 'arraybuffer',
-        headers: {
-          'Referer': 'https://meteosierra.com/webcams/puerto-de-navacerrada/',
-        },
-        maxRedirects: 0,
-      })
-    );
+    expect(String(fetchMock.mock.calls[0][0])).toBe(`${allowedUrl}?t=123`);
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({
+      headers: {'Referer': 'https://meteosierra.com/webcams/puerto-de-navacerrada/'},
+      redirect: 'error',
+      cache: 'no-store',
+    });
   });
 
   it('strips timestamp when validating URL', async () => {
-    // Mock axios response
-    const mockImageData = Buffer.from('fake-image-data');
-    vi.mocked(axios.get).mockResolvedValue({
-      data: mockImageData,
-      status: 200,
-      headers: {
-        'content-type': 'image/jpeg',
-      },
-    });
 
     const allowedUrl = 'https://puertonavacerrada.com/webcam/WEBcamTeleg.jpg';
     const urlWithTimestamp = `${allowedUrl}?999999999`;
@@ -132,20 +89,11 @@ describe('imageProxy route', () => {
     const response = await GET(request);
 
     expect(response.status).toBe(200);
-    expect(vi.mocked(axios.get)).toHaveBeenCalledWith(
-      urlWithTimestamp,
-      expect.objectContaining({ maxRedirects: 0 })
-    );
+    expect(String(fetchMock.mock.calls[0][0])).toBe(urlWithTimestamp);
+    expect(fetchMock.mock.calls[0][1].redirect).toBe('error');
   });
 
   it('does not forward arbitrary query parameters to the upstream', async () => {
-    vi.mocked(axios.get).mockResolvedValue({
-      data: Buffer.from('fake-image-data'),
-      status: 200,
-      headers: {
-        'content-type': 'image/jpeg',
-      },
-    });
 
     const allowedUrl = 'https://puertonavacerrada.com/webcam/WEBcamTeleg.jpg';
     const urlWithUntrustedQuery = `${allowedUrl}?t=123&redirect=https://evil.com`;
@@ -153,9 +101,18 @@ describe('imageProxy route', () => {
     const response = await GET(request);
 
     expect(response.status).toBe(200);
-    expect(vi.mocked(axios.get)).toHaveBeenCalledWith(
-      allowedUrl,
-      expect.objectContaining({ maxRedirects: 0 })
-    );
+    expect(String(fetchMock.mock.calls[0][0])).toBe(allowedUrl);
+    expect(fetchMock.mock.calls[0][1].redirect).toBe('error');
+  });
+
+  it('does not follow upstream redirects', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    fetchMock.mockRejectedValueOnce(new TypeError('redirect rejected'));
+    const allowedUrl = 'https://puertonavacerrada.com/webcam/WEBcamTeleg.jpg';
+    const request = new NextRequest(`http://localhost:3000/imageProxy?url=${encodeURIComponent(allowedUrl)}`);
+
+    const response = await GET(request);
+    expect(response.status).toBe(502);
+    expect(fetchMock.mock.calls[0][1].redirect).toBe('error');
   });
 });

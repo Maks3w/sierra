@@ -5,7 +5,7 @@ import {useCallback, useState, type ReactNode} from 'react';
 import WebcamImage from './WebcamImage';
 import ImageFreshness from './ImageFreshness';
 import CardTitle from './CardTitle';
-import {webcamConfig} from '@/config/webcamConfig';
+import {imageTimestampDefaults, resolveImagePipelineConfig} from '@/config/imagePipelineConfig';
 import type {CameraFreshness, CameraTimestampInfo} from '@/lib/webcams/cameraTimestamp';
 import {Webcam} from '@/types/Places';
 import {useUnavailableResource} from '@/components/UnavailableResources';
@@ -92,7 +92,10 @@ const WebcamCard = ({
   const snapshotFreshness: CameraFreshness = {
     ageMinutes: snapshotAgeMinutes,
     capturedAt: snapshot?.timestamp ?? null,
-    hideAfterMinutes: webcamConfig.freshness.maxAgeMs / 60_000,
+    hideAfterMinutes: (
+      resolveImagePipelineConfig(new URL(webcam.url))?.freshness.maxAgeMs
+      ?? imageTimestampDefaults.freshness.maxAgeMs
+    ) / 60_000,
     captureSource: snapshot?.source ?? null,
     classification: snapshot?.classification ?? 'assessed',
     uncertaintyReason: snapshot?.uncertaintyReason ?? null,

@@ -1,0 +1,188 @@
+import {describe, expect, it} from 'vitest';
+import {
+  dynamicImageResources,
+  getImageResourceConfig,
+  getImageResourceUrl,
+  imagePipelineDefaults,
+  imageProviders,
+  imageResources,
+  resolveImagePipelineConfig,
+  validateImagePipelineConfig,
+  validateImageResourceReferences,
+} from './imagePipelineConfig';
+import places from './placesConfig';
+
+describe('image pipeline configuration', () => {
+  it('validates the configured provider and resource catalog', () => {
+    expect(() => validateImagePipelineConfig(
+      imageProviders,
+      imageResources,
+      dynamicImageResources,
+    )).not.toThrow();
+    expect(() => validateImageResourceReferences(
+      places,
+      imageResources,
+      dynamicImageResources,
+    )).not.toThrow();
+  });
+
+  it('derives place image URLs from resource IDs and inherits provider policies', () => {
+    for (const place of places) {
+      for (const webcam of place.webcams) {
+        expect(webcam.url).toBe(getImageResourceUrl(webcam.imageResourceId!));
+      }
+      for (const weather of place.weather) {
+        if (weather.imageResourceId) {
+          expect(weather.value).toBe(getImageResourceUrl(weather.imageResourceId));
+        }
+      }
+    }
+
+    expect(getImageResourceConfig('meteocercedilla.weather-temperature')).toMatchObject({
+      proxy: true,
+      headers: {'Referer': 'https://meteocercedilla.com/'},
+    });
+    expect(getImageResourceConfig('meteosierra.puerto-webcam')).toMatchObject({
+      proxy: true,
+      headers: {'Referer': 'https://meteosierra.com/webcams/puerto-de-navacerrada/'},
+    });
+    expect(() => getImageResourceUrl('unknown-resource')).toThrow('Unknown image resource ID');
+  });
+
+  it('rejects place references that do not resolve exactly once', () => {
+    const invalidPlaces = places.map((place) => place.name === 'Cotos'
+      ? {
+        ...place,
+        webcams: place.webcams.map((webcam, index) => index === 0
+          ? {...webcam, imageResourceId: 'missing-resource'}
+          : webcam),
+      }
+      : place);
+
+    expect(() => validateImageResourceReferences(
+      invalidPlaces,
+      imageResources,
+      dynamicImageResources,
+    )).toThrow('Image resource ID must resolve exactly once: missing-resource');
+  });
+
+  it('rejects unknown providers and duplicate canonical resource URLs', () => {
+    expect(() => validateImagePipelineConfig(
+      imageProviders,
+      {'missing.provider': {
+        url: 'https://images.example/camera.jpg',
+        providerId: 'missing',
+      }},
+      [],
+    )).toThrow('Unknown image provider');
+
+    expect(() => validateImagePipelineConfig(
+      imageProviders,
+      {
+        first: {url: 'https://images.example/camera.jpg', providerId: 'dgt'},
+        second: {url: 'https://images.example/camera.jpg', providerId: 'dgt'},
+      },
+      [],
+    )).toThrow('Duplicate canonical image URL');
+  });
+
+  it('rejects invalid URLs and missing timestamp profiles', () => {
+    expect(() => validateImagePipelineConfig(
+      imageProviders,
+      {'insecure.resource': {
+        url: 'http://images.example/camera.jpg',
+        providerId: 'dgt',
+      }},
+      [],
+    )).toThrow('Invalid canonical image URL');
+
+    expect(() => validateImagePipelineConfig(
+      {...imageProviders, invalid: {extractor: 'ocr', timestampProfile: 'unknown'}},
+      {},
+      [],
+    )).toThrow('Unknown timestamp profile');
+  });
+
+  it('rejects non-finite limits and stateful dynamic path patterns', () => {
+    expect(() => validateImagePipelineConfig(
+      {
+        ...imageProviders,
+        dgt: {...imageProviders.dgt, requestTimeoutMs: Number.POSITIVE_INFINITY},
+      },
+      {},
+      [],
+    )).toThrow('Invalid request timeout');
+
+    expect(() => validateImagePipelineConfig(
+      imageProviders,
+      {},
+      [{
+        id: 'stateful-path',
+        origin: 'https://images.example',
+        pathname: /^\/camera\.jpg$/g,
+        providerId: 'dgt',
+      }],
+    )).toThrow('Invalid origin for dynamic image resource');
+  });
+
+  it('resolves provider defaults with resource-specific overrides', () => {
+    expect(resolveImagePipelineConfig(
+      new URL('https://meteocercedilla.com/estacion/heatchillcomp.png'),
+    )).toMatchObject({
+      providerId: 'meteocercedilla',
+      extractor: 'ocr',
+      timestampProfile: 'meteocercedilla_weather_bottom',
+      requestTimeoutMs: imagePipelineDefaults.requestTimeoutMs,
+      maxImageBytes: imagePipelineDefaults.maxImageBytes,
+      contentTypeFallback: 'image/jpeg',
+      proxy: true,
+      headers: {'Referer': 'https://meteocercedilla.com/'},
+    });
+    expect(resolveImagePipelineConfig(new URL('https://unregistered.example/image.jpg'))).toBeNull();
+  });
+
+  it('resolves resource-specific timestamp and content type policies', () => {
+    const url = 'https://images.example/weather.png';
+    const settings = resolveImagePipelineConfig(
+      new URL(url),
+      imageProviders,
+      {
+        ...imageResources,
+        'test.weather': {
+          url,
+          providerId: 'meteosierra',
+          timestampProfile: 'meteosierra_weather_bottom',
+          timeZone: 'America/New_York',
+          freshness: {maxAgeMs: 2 * 60 * 1000},
+          contentTypeFallback: null,
+        },
+      },
+      [],
+    );
+
+    expect(settings).toMatchObject({
+      timeZone: 'America/New_York',
+      freshness: {maxAgeMs: 2 * 60 * 1000},
+      contentTypeFallback: null,
+    });
+  });
+
+  it('supports an additional resource using configured extractors without code changes', () => {
+    const additionalResource = {
+      url: 'https://images.example/new-weather-banner.png',
+      providerId: 'meteosierra',
+      timestampProfile: 'meteosierra_weather_bottom',
+    } as const;
+
+    expect(resolveImagePipelineConfig(
+      new URL(additionalResource.url),
+      imageProviders,
+      {...imageResources, 'test.new-weather-banner': additionalResource},
+      [],
+    )).toMatchObject({
+      providerId: 'meteosierra',
+      extractor: 'ocr',
+      timestampProfile: 'meteosierra_weather_bottom',
+    });
+  });
+});

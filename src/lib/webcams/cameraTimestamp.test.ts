@@ -130,7 +130,7 @@ describe('camera timestamps', () => {
     expect(isUnavailablePlaceholderText('Any text', '')).toBe(false);
   });
 
-  it('resolves camera timestamp profiles by provider category', () => {
+  it('resolves camera timestamp profiles from configured resources and provider defaults', () => {
     expect(supportsCameraTimestamp(new URL(
       'https://meteosierra.com/cams/telegrafo/webcam.jpg',
     ))).toBe(true);

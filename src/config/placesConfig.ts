@@ -1,6 +1,8 @@
-import {Place, PublicTransportDirection, PublicTransportType} from "@/types/Places";
+import {PublicTransportDirection, PublicTransportType} from "@/types/Places";
+import type {Place, PlaceDefinition} from '@/types/Places';
+import {getImageResourceUrl} from './imagePipelineConfig';
 
-const places: Place[] = [
+const placeDefinitions: PlaceDefinition[] = [
   {
     name: 'Cotos',
     webcams: [
@@ -10,7 +12,7 @@ const places: Place[] = [
         providerImage: 'SG-615 PK 6.7 D',
         refreshInterval: 5,
         delayTime: 10,
-        url: 'https://etraffic.dgt.es/camarasEtraffic/161042.jpg',
+        imageResourceId: 'dgt.161042',
       },
       {
         name: 'Parada de autobús',
@@ -18,7 +20,7 @@ const places: Place[] = [
         providerImage: 'Venta Marcelino Oeste',
         refreshInterval: 5,
         delayTime: 0,
-        url: 'https://meteocercedilla.com/webcams/webcamoeste.jpg',
+        imageResourceId: 'meteocercedilla.webcam-oeste',
       },
       {
         name: 'Helipuerto',
@@ -26,7 +28,7 @@ const places: Place[] = [
         providerImage: 'Venta Marcelino Sur',
         refreshInterval: 5,
         delayTime: 0,
-        url: 'https://meteocercedilla.com/webcams/webcamsur.jpg',
+        imageResourceId: 'meteocercedilla.webcam-sur',
       },
       {
         name: 'Refugio',
@@ -34,7 +36,7 @@ const places: Place[] = [
         providerImage: 'Venta Marcelino Norte',
         refreshInterval: 5,
         delayTime: 0,
-        url: 'https://meteocercedilla.com/webcams/webcamnorte.jpg',
+        imageResourceId: 'meteocercedilla.webcam-norte',
       },
     ],
     socialNetwork: {
@@ -60,27 +62,15 @@ const places: Place[] = [
     weather: [
       {
         type: 'Temperatura',
-        value: 'https://meteocercedilla.com/estacion/heatchillcomp.png',
-        needsProxy: true,
-        headers: {
-          'Referer': 'https://meteocercedilla.com/',
-        },
+        imageResourceId: 'meteocercedilla.weather-temperature',
       },
       {
         type: 'Velocidad del viento',
-        value: 'https://meteocercedilla.com/estacion/wspeeddaycomp.png',
-        needsProxy: true,
-        headers: {
-          'Referer': 'https://meteocercedilla.com/',
-        },
+        imageResourceId: 'meteocercedilla.weather-wind',
       },
       {
         type: 'Precipitaciones',
-        value: 'https://meteocercedilla.com/estacion/rainday.png',
-        needsProxy: true,
-        headers: {
-          'Referer': 'https://meteocercedilla.com/',
-        },
+        imageResourceId: 'meteocercedilla.weather-rain',
       },
     ],
   },
@@ -93,7 +83,7 @@ const places: Place[] = [
         providerImage: 'CL-601 PK 24 C',
         refreshInterval: 5,
         delayTime: 10,
-        url: 'https://etraffic.dgt.es/camarasEtraffic/163996.jpg',
+        imageResourceId: 'dgt.163996',
       },
       {
         name: 'Pista El Telégrafo',
@@ -101,8 +91,7 @@ const places: Place[] = [
         providerImage: 'El Telégrafo',
         refreshInterval: 5,
         delayTime: 10,
-        url: 'https://puertonavacerrada.com/webcam/WEBcamTeleg.jpg',
-        needsProxy: true,
+        imageResourceId: 'puertonavacerrada.telegrafo-webcam',
       },
       {
         name: 'Estacion de Tren',
@@ -110,11 +99,7 @@ const places: Place[] = [
         providerImage: 'Puerto de Navacerrada',
         refreshInterval: 5,
         delayTime: 0,
-        url: 'https://meteosierra.com/cams/puerto-de-navacerrada/webcam.jpg',
-        needsProxy: true,
-        headers: {
-          'Referer': 'https://meteosierra.com/webcams/puerto-de-navacerrada/',
-        },
+        imageResourceId: 'meteosierra.puerto-webcam',
       },
       {
         name: 'Pica de nieve',
@@ -122,11 +107,7 @@ const places: Place[] = [
         providerImage: 'Webcam Telégrafo',
         refreshInterval: 5,
         delayTime: 0,
-        url: 'https://meteosierra.com/cams/telegrafo/webcam.jpg',
-        needsProxy: true,
-        headers: {
-          'Referer': 'https://meteosierra.com/webcams/telegrafo/',
-        },
+        imageResourceId: 'meteosierra.telegrafo-webcam',
       },
       {
         name: 'Fuente de los Geólogos',
@@ -134,7 +115,7 @@ const places: Place[] = [
         providerImage: 'M-601 PK 18.5 D',
         refreshInterval: 5,
         delayTime: 10,
-        url: 'https://etraffic.dgt.es/camarasEtraffic/161041.jpg',
+        imageResourceId: 'dgt.161041',
       },
       {
         name: 'El Ventorillo',
@@ -142,7 +123,7 @@ const places: Place[] = [
         providerImage: 'M-601 PK 15.6 D',
         refreshInterval: 5,
         delayTime: 10,
-        url: 'https://etraffic.dgt.es/camarasEtraffic/161040.jpg',
+        imageResourceId: 'dgt.161040',
       },
       {
         name: 'La Fonda Real',
@@ -150,7 +131,7 @@ const places: Place[] = [
         providerImage: 'M-601 PK 12.7 C',
         refreshInterval: 5,
         delayTime: 10,
-        url: 'https://etraffic.dgt.es/camarasEtraffic/168411.jpg',
+        imageResourceId: 'dgt.168411',
       },
       {
         name: 'Cruce M-601, M-607, M-614',
@@ -158,7 +139,7 @@ const places: Place[] = [
         providerImage: 'M-601 PK 12.5 C',
         refreshInterval: 5,
         delayTime: 10,
-        url: 'https://etraffic.dgt.es/camarasEtraffic/163994.jpg',
+        imageResourceId: 'dgt.163994',
       },
     ],
     socialNetwork: {
@@ -185,11 +166,7 @@ const places: Place[] = [
     weather: [
       {
         type: 'Hotel Corzo',
-        value: 'https://meteosierra.com/weewx/puerto/banner.png',
-        needsProxy: true,
-        headers: {
-          'Referer': 'https://meteosierra.com/',
-        },
+        imageResourceId: 'meteosierra.weather-hotel-corzo',
       },
       {
         type: 'Aemet',
@@ -206,7 +183,7 @@ const places: Place[] = [
         providerImage: 'Aparcamiento',
         refreshInterval: 5,
         delayTime: 0,
-        url: 'https://valdesqui.es/~cam/parkingnew.jpg',
+        imageResourceId: 'valdesqui.parking',
       },
       {
         name: 'Pradera',
@@ -214,7 +191,7 @@ const places: Place[] = [
         providerImage: 'Valdesquí 1800',
         refreshInterval: 5,
         delayTime: 0,
-        url: 'https://valdesqui.es/~cam/cota1800new.jpg',
+        imageResourceId: 'valdesqui.pradera',
       },
       {
         name: 'Bola del mundo',
@@ -222,7 +199,7 @@ const places: Place[] = [
         providerImage: 'Bola del mundo',
         refreshInterval: 5,
         delayTime: 0,
-        url: 'https://valdesqui.es/~cam/bolanew.jpg',
+        imageResourceId: 'valdesqui.bola-del-mundo',
       },
       {
         name: 'Estadio',
@@ -230,7 +207,7 @@ const places: Place[] = [
         providerImage: 'Estadio',
         refreshInterval: 5,
         delayTime: 0,
-        url: 'https://valdesqui.es/~cam/estadiumnew.jpg',
+        imageResourceId: 'valdesqui.estadio',
         unavailableReason: 'La cámara está fuera de servicio.',
       }
     ],
@@ -249,6 +226,21 @@ const places: Place[] = [
   },
 ];
 
+const places: Place[] = placeDefinitions.map((place) => ({
+  ...place,
+  webcams: place.webcams.map((webcam) => ({
+    ...webcam,
+    url: getImageResourceUrl(webcam.imageResourceId),
+  })),
+  weather: place.weather.map((weather) => {
+    if (weather.imageResourceId) {
+      return {...weather, value: getImageResourceUrl(weather.imageResourceId)};
+    }
+    if ('value' in weather) return weather;
+    throw new Error(`Missing image resource ID for weather source: ${weather.type}`);
+  }),
+}));
+
 const sortedPlaces = [
   places[1],
   places[0],
@@ -258,5 +250,3 @@ const sortedPlaces = [
 export default sortedPlaces;
 
 export const placesWithInfoNieve = places.filter(place => place.infoNieve !== undefined);
-export const webcamsWithProxy = places.flatMap(place => place.webcams.filter(webcam => webcam.needsProxy));
-export const weatherWithProxy = places.flatMap(place => place.weather.filter(weather => weather.needsProxy));

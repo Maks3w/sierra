@@ -4,19 +4,19 @@ import Link from 'next/link';
 import {type ReactNode, useEffect, useId, useState} from 'react';
 import CardTitle from '@/components/CardTitle';
 import type {
-  CameraTimestampClassification,
-  CameraTimestampSource,
-  CameraTimestampUncertaintyReason,
-} from '@/lib/webcams/cameraTimestamp';
+  ImageTimestampClassification,
+  ImageTimestampSource,
+  ImageTimestampUncertaintyReason,
+} from '@/lib/images/timestampTypes';
 
 type FreshnessStatus = 'fresh' | 'delayed' | 'hidden' | 'unknown' | 'uncertain';
 
 interface ImageFreshnessProps {
   ageMinutes: number | null;
   capturedAt?: number | null;
-  captureSource?: CameraTimestampSource | null;
-  classification?: CameraTimestampClassification;
-  uncertaintyReason?: CameraTimestampUncertaintyReason | null;
+  captureSource?: ImageTimestampSource | null;
+  classification?: ImageTimestampClassification;
+  uncertaintyReason?: ImageTimestampUncertaintyReason | null;
   ocrReading?: string | null;
   ocrTime?: string | null;
   freshUntilMinutes: number;
@@ -47,7 +47,7 @@ const getStatus = (
 
 const getCaptureDateDetail = (
   capturedAt: number | null,
-  source: CameraTimestampSource | null,
+  source: ImageTimestampSource | null,
 ): ReactNode => {
   if (capturedAt === null) return 'No disponible';
 

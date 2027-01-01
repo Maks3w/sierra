@@ -1,13 +1,11 @@
-import {
-  getCameraTimestampInfo,
-  isCameraTimestampRecent,
-} from '@/lib/webcams/cameraTimestamp';
-import {webcamConfig} from '@/config/webcamConfig';
+import {getCameraTimestampInfo} from '@/lib/webcams/cameraTimestamp';
+import {imageTimestampDefaults, resolveImagePipelineConfig} from '@/config/imagePipelineConfig';
+import {isImageTimestampRecent} from '@/lib/images/timestampAssessment';
 import type {
-  CameraTimestampClassification,
-  CameraTimestampSource,
-  CameraTimestampUncertaintyReason,
-} from '@/lib/webcams/cameraTimestamp';
+  ImageTimestampClassification,
+  ImageTimestampSource,
+  ImageTimestampUncertaintyReason,
+} from '@/lib/images/timestampTypes';
 
 const HOUR_MS = 60 * 60 * 1000;
 const COTOS_WARNING_MAX_AGE_MS = 12 * HOUR_MS;
@@ -18,9 +16,9 @@ export interface WeatherImageFreshness {
   status: WeatherImageFreshnessStatus;
   ageMinutes: number | null;
   capturedAt: number | null;
-  captureSource: CameraTimestampSource | null;
-  classification: CameraTimestampClassification;
-  uncertaintyReason: CameraTimestampUncertaintyReason | null;
+  captureSource: ImageTimestampSource | null;
+  classification: ImageTimestampClassification;
+  uncertaintyReason: ImageTimestampUncertaintyReason | null;
   ocrReading: string | null;
   ocrTime: string | null;
   checkedAt: number;
@@ -36,7 +34,9 @@ export const getWeatherImageFreshness = async (
 ): Promise<WeatherImageFreshness> => {
   const timestampInfo = await getCameraTimestampInfo(url, headers);
   const checkedAt = now ?? Date.now();
-  const freshnessMinutes = webcamConfig.freshness.maxAgeMs / 60_000;
+  const freshness = resolveImagePipelineConfig(new URL(url))?.freshness
+    ?? imageTimestampDefaults.freshness;
+  const freshnessMinutes = freshness.maxAgeMs / 60_000;
   const freshUntilMinutes = freshnessMinutes - 1;
   const hideAfterMinutes = placeName === 'Cotos'
     ? COTOS_WARNING_MAX_AGE_MS / 60_000 + 1
@@ -69,7 +69,7 @@ export const getWeatherImageFreshness = async (
   const timestamp = timestampInfo.timestamp;
   const ageMs = checkedAt - timestamp;
   const ageMinutes = Math.max(0, Math.floor(ageMs / 60_000));
-  if (isCameraTimestampRecent(new Date(timestamp), new Date(checkedAt))) {
+  if (isImageTimestampRecent(new Date(timestamp), new Date(checkedAt), freshness)) {
     return {
       status: 'fresh',
       ageMinutes,

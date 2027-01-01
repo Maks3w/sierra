@@ -1,6 +1,6 @@
-import axios from 'axios';
 import {NextRequest, NextResponse} from "next/server";
-import { webcamsWithProxy, weatherWithProxy } from '@/config/placesConfig';
+import {retrieveImage} from '@/lib/images/safeImageRetrieval';
+import {resolveProxyImageRequest} from '@/lib/webcams/cameraUrl';
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams;
@@ -13,34 +13,22 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const urlWithoutTimestamp = url.split('?')[0];
-  const webcam = webcamsWithProxy.find(w => w.url.split('?')[0] === urlWithoutTimestamp);
-  const weather = weatherWithProxy.find(w => w.value.split('?')[0] === urlWithoutTimestamp);
-
-  if (!webcam && !weather) {
+  const imageRequest = resolveProxyImageRequest(url);
+  if (!imageRequest) {
     return NextResponse.json(
       { error: 'URL not allowed' },
       { status: 403 }
     );
   }
 
-  const configuredUrl = webcam ? webcam.url : weather!.value;
-  const targetUrl = new URL(configuredUrl);
-  const query = url.slice(url.indexOf('?') + 1);
-  if (/^(?:\d+|t=\d+)$/.test(query)) {
-    targetUrl.search = `?${query}`;
+  const image = await retrieveImage(imageRequest.url, {headers: imageRequest.headers});
+  if (!image) {
+    return NextResponse.json({error: 'Unable to load image'}, {status: 502});
   }
 
-  const res = await axios.get(targetUrl.toString(), {
-    responseType: 'arraybuffer',
-    headers: webcam?.headers ?? weather?.headers ?? {},
-    maxRedirects: 0,
-  });
-
-  return new NextResponse(res.data, {
-    status: res.status,
+  return new NextResponse(new Uint8Array(image.image), {
     headers: {
-      'Content-Type': String(res.headers['content-type'] || 'image/jpeg'),
+      'Content-Type': image.contentType,
       'Cache-Control': 'no-store',
     },
   });

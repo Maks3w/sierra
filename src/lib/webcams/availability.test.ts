@@ -35,7 +35,7 @@ describe('webcam availability', () => {
     vi.mocked(getCameraTimestampInfo).mockResolvedValueOnce(null);
 
     expect(await isWebcamAvailable(DGT_CAMERA)).toBe(true);
-    expect(getCameraTimestampInfo).toHaveBeenCalledWith(DGT_CAMERA, undefined);
+    expect(getCameraTimestampInfo).toHaveBeenCalledWith(DGT_CAMERA);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -50,7 +50,7 @@ describe('webcam availability', () => {
     });
 
     expect(await isWebcamAvailable(url)).toBe(true);
-    expect(getCameraTimestampInfo).toHaveBeenCalledWith(url, undefined);
+    expect(getCameraTimestampInfo).toHaveBeenCalledWith(url);
   });
 
   it('keeps an uncertain OCR image available', async () => {
@@ -108,17 +108,16 @@ describe('webcam availability', () => {
     });
 
     expect(await isWebcamAvailable(url)).toBe(true);
-    expect(getCameraTimestampInfo).toHaveBeenCalledWith(url, undefined);
+    expect(getCameraTimestampInfo).toHaveBeenCalledWith(url);
   });
 
-  it('passes provider headers to OCR-backed image checks', async () => {
+  it('checks configured image sources without duplicating provider headers in webcam data', async () => {
     const source = {
       url: 'https://meteosierra.com/cams/telegrafo/webcam.jpg',
-      headers: {Referer: 'https://meteosierra.com/webcams/telegrafo/'},
     };
 
     expect(await isWebcamAvailable(source)).toBe(true);
-    expect(getCameraTimestampInfo).toHaveBeenCalledWith(source.url, source.headers);
+    expect(getCameraTimestampInfo).toHaveBeenCalledWith(source.url);
   });
 
   it('does not hide Last-Modified-only cameras when currentness cannot be checked', async () => {

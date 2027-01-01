@@ -12,10 +12,11 @@ interface WeatherImageCardViewProps {
   weather: Weather;
   placeName: string;
   imageUrl: string;
+  isProxy?: boolean;
   freshness?: WeatherImageFreshness;
 }
 
-export default function WeatherImageCardView({weather, placeName, imageUrl, freshness}: WeatherImageCardViewProps) {
+export default function WeatherImageCardView({weather, placeName, imageUrl, isProxy = false, freshness}: WeatherImageCardViewProps) {
   const [unavailable, setUnavailable] = useState(false);
   const reportUnavailable = useUnavailableResource(
     `${placeName}:${weather.type}:${weather.value}`,
@@ -39,7 +40,7 @@ export default function WeatherImageCardView({weather, placeName, imageUrl, fres
       loading="lazy"
       onLoad={handleLoad}
       onError={handleError}
-      unoptimized={weather.needsProxy}
+      unoptimized={isProxy}
     />
   );
 

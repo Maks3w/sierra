@@ -20,7 +20,7 @@ vi.mock('@/lib/weather/weatherFreshness', () => ({
 const weather: Weather = {
   type: 'Temperatura',
   value: 'https://meteocercedilla.com/estacion/heatchillcomp.png',
-  needsProxy: true,
+  imageResourceId: 'meteocercedilla.weather-temperature',
 };
 
 beforeEach(() => {

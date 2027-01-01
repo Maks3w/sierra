@@ -4,17 +4,16 @@ import {
 } from './cameraTimestamp';
 import type {Webcam} from '@/types/Places';
 
-type WebcamSource = string | Pick<Webcam, 'url' | 'headers' | 'unavailableReason'>;
+type WebcamSource = string | Pick<Webcam, 'url' | 'unavailableReason'>;
 
 export const isWebcamAvailable = async (source: WebcamSource): Promise<boolean> => {
   if (typeof source !== 'string' && source.unavailableReason) return false;
 
   const url = typeof source === 'string' ? source : source.url;
-  const headers = typeof source === 'string' ? undefined : source.headers;
   const parsedUrl = new URL(url);
   if (!supportsCameraTimestamp(parsedUrl)) return true;
 
-  const timestampInfo = await getCameraTimestampInfo(url, headers);
+  const timestampInfo = await getCameraTimestampInfo(url);
   return !timestampInfo?.outOfService;
 };
 
