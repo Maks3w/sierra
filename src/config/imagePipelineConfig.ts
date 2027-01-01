@@ -133,8 +133,7 @@ export interface ImageProviderConfig {
   proxy?: boolean;
   timeZone?: string;
   freshness?: Partial<ImageTimestampFreshness>;
-  fullFrameOcrFallback?: boolean;
-  unavailablePlaceholderText?: string;
+  unavailableImageHashes?: readonly string[];
 }
 
 export interface ImageResourceConfig {
@@ -171,13 +170,13 @@ export const imageProviders = {
     extractor: 'ocr',
     timestampProfile: 'dgt_bottom_right',
     contentTypeFallback: 'image/jpeg',
-    fullFrameOcrFallback: true,
-    unavailablePlaceholderText: 'imagen no disponible',
+    unavailableImageHashes: ['e8703ff5957fa4136be7c39ef1bc8c61d7d2c54a46537791a1fb08467145cdb3'],
   },
   valdesqui: {
     extractor: 'ocr',
     timestampProfile: 'valdesqui_top_timestamp',
     contentTypeFallback: 'image/jpeg',
+    unavailableImageHashes: ['269cbb82a50db6f39e013f09dca3a9396499e57b18f3a9e9899d9882409a4f60'],
   },
   meteocercedilla: {
     extractor: 'ocr',
@@ -316,6 +315,10 @@ const isInvalidFreshness = (freshness: Partial<ImageTimestampFreshness> | undefi
   )
 );
 
+const hasInvalidUnavailableImageHashes = (hashes: readonly string[] | undefined) => (
+  hashes !== undefined && hashes.some((hash) => !/^[a-f\d]{64}$/i.test(hash))
+);
+
 export const validateImagePipelineConfig = (
   providers: Readonly<Record<string, ImageProviderConfig>>,
   resources: Readonly<Record<string, ImageResourceConfig>>,
@@ -348,6 +351,9 @@ export const validateImagePipelineConfig = (
     }
     if (isInvalidFreshness(provider.freshness)) {
       throw new Error(`Invalid timestamp freshness policy for image provider: ${providerId}`);
+    }
+    if (hasInvalidUnavailableImageHashes(provider.unavailableImageHashes)) {
+      throw new Error(`Invalid unavailable image hash for image provider: ${providerId}`);
     }
   }
 
@@ -491,8 +497,7 @@ export interface ResolvedImagePipelineConfig {
   proxy: boolean;
   timeZone: string;
   freshness: ImageTimestampFreshness;
-  fullFrameOcrFallback: boolean;
-  unavailablePlaceholderText?: string;
+  unavailableImageHashes: readonly string[];
 }
 
 export const resolveImagePipelineConfig = (
@@ -551,7 +556,6 @@ export const resolveImagePipelineConfig = (
         ?? provider.freshness?.veryOldThresholdMs
         ?? imageTimestampDefaults.freshness.veryOldThresholdMs,
     },
-    fullFrameOcrFallback: provider.fullFrameOcrFallback ?? false,
-    unavailablePlaceholderText: provider.unavailablePlaceholderText,
+    unavailableImageHashes: provider.unavailableImageHashes ?? [],
   };
 };

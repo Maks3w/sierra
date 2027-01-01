@@ -1,7 +1,7 @@
 import {dirname, join} from 'node:path';
 import englishLanguageData from '@tesseract.js-data/eng';
 import sharp from 'sharp';
-import {createWorker, PSM} from 'tesseract.js';
+import {createWorker, type PSM} from 'tesseract.js';
 import {
   imageOcrDefaults,
   imageTimestampDefaults,
@@ -11,7 +11,6 @@ import {
 import {
   boundOcrReading,
   CAMERA_TIME_ONLY_PATTERN,
-  isUnavailablePlaceholderText,
   parseCameraTimeOnlyTimestamp,
   parseCameraTimestamp,
 } from './timestampNormalization';
@@ -161,51 +160,6 @@ export const extractOcrTimestamp = async (
               });
             }
           }
-        }
-      }
-    }
-
-    const hasAcceptableTimestamp = () => completeCandidates.some((candidate) => (
-      candidate.timestamp <= now.getTime() + (
-        pipelineConfig?.freshness.maxFutureSkewMs ?? imageTimestampDefaults.freshness.maxFutureSkewMs
-      )
-    ));
-    if (!hasAcceptableTimestamp() && pipelineConfig?.fullFrameOcrFallback) {
-      const fullFrame = await sharp(imageBuffer)
-        .resize({width: width * 3})
-        .grayscale()
-        .normalize()
-        .png()
-        .toBuffer();
-      const fullFrameText = await recognizeImage(
-        fullFrame,
-        imageOcrDefaults.characters,
-        PSM.SINGLE_BLOCK,
-      );
-      const fullFrameTimestamp = parseCameraTimestamp(fullFrameText, timeZone);
-      if (fullFrameTimestamp) {
-        completeCandidates.push({
-          timestamp: fullFrameTimestamp.getTime(),
-          reading: boundOcrReading(fullFrameText),
-        });
-      }
-
-      if (!hasAcceptableTimestamp() && pipelineConfig.unavailablePlaceholderText) {
-        const placeholderText = await recognizeImage(
-          imageBuffer,
-          'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz',
-          PSM.SPARSE_TEXT,
-        );
-        if (isUnavailablePlaceholderText(
-          placeholderText,
-          pipelineConfig.unavailablePlaceholderText,
-        )) {
-          console.warn(`Camera is out of service: ${url}`);
-          return {
-            completeCandidates,
-            timeOnlyCandidates,
-            outOfService: true,
-          };
         }
       }
     }

@@ -62,17 +62,34 @@ export const getCameraTimestampInfoForImage = (
 ): Promise<CameraTimestampInfo | null> => {
   const parsedUrl = new URL(url);
   const pipelineConfig = resolveImagePipelineConfig(parsedUrl);
-  if (!pipelineConfig || pipelineConfig.extractor === 'none') {
-    return Promise.resolve(null);
+  if (!pipelineConfig) return Promise.resolve(null);
+
+  let imageHash: string | null = null;
+  const getImageHash = () => {
+    imageHash ??= createHash('sha256').update(image).digest('hex');
+    return imageHash;
+  };
+  if (
+    pipelineConfig.unavailableImageHashes.length > 0 &&
+    pipelineConfig.unavailableImageHashes.includes(getImageHash())
+  ) {
+    return Promise.resolve({
+      timestamp: null,
+      source: null,
+      classification: 'assessed',
+      uncertaintyReason: null,
+      ocrReading: null,
+      outOfService: true,
+    });
   }
+  if (pipelineConfig.extractor === 'none') return Promise.resolve(null);
 
   if (pipelineConfig.extractor === 'last-modified') {
     return Promise.resolve(extractLastModifiedTimestamp(lastModifiedHeader));
   }
   if (!supportsCameraTimestamp(parsedUrl)) return Promise.resolve(null);
 
-  const imageHash = createHash('sha256').update(image).digest('hex');
-  const cacheKey = `${url}|${imageHash}`;
+  const cacheKey = `${url}|${getImageHash()}`;
   const now = assessmentTime ?? new Date();
   const useCache = assessmentTime === undefined;
   if (useCache) {
@@ -129,9 +146,8 @@ export const getCameraTimestampInfo = async (
 ): Promise<CameraTimestampInfo | null> => {
   const parsedUrl = new URL(url);
   const pipelineConfig = resolveImagePipelineConfig(parsedUrl);
-  if (!pipelineConfig || pipelineConfig.extractor === 'none') {
-    return null;
-  }
+  if (!pipelineConfig) return null;
+  if (pipelineConfig.extractor === 'none' && pipelineConfig.unavailableImageHashes.length === 0) return null;
 
   const snapshot = await getCameraSnapshot(url, headers);
   return snapshot

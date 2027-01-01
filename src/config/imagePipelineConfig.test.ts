@@ -138,7 +138,37 @@ describe('image pipeline configuration', () => {
       proxy: true,
       headers: {'Referer': 'https://meteocercedilla.com/'},
     });
+    expect(resolveImagePipelineConfig(
+      new URL('https://valdesqui.es/~cam/parkingnew.jpg'),
+    )).toMatchObject({
+      extractor: 'ocr',
+      timestampProfile: 'valdesqui_top_timestamp',
+      unavailableImageHashes: ['269cbb82a50db6f39e013f09dca3a9396499e57b18f3a9e9899d9882409a4f60'],
+    });
+    expect(resolveImagePipelineConfig(
+      new URL('https://etraffic.dgt.es/camarasEtraffic/168411.jpg'),
+    )).toMatchObject({
+      providerId: 'dgt',
+      unavailableImageHashes: ['e8703ff5957fa4136be7c39ef1bc8c61d7d2c54a46537791a1fb08467145cdb3'],
+    });
+    expect(resolveImagePipelineConfig(
+      new URL('https://etraffic.dgt.es/camarasEtraffic/92014.jpg'),
+    )).toMatchObject({
+      providerId: 'dgt',
+      unavailableImageHashes: ['e8703ff5957fa4136be7c39ef1bc8c61d7d2c54a46537791a1fb08467145cdb3'],
+    });
     expect(resolveImagePipelineConfig(new URL('https://unregistered.example/image.jpg'))).toBeNull();
+  });
+
+  it('rejects invalid unavailable image hashes', () => {
+    expect(() => validateImagePipelineConfig(
+      {
+        ...imageProviders,
+        dgt: {...imageProviders.dgt, unavailableImageHashes: ['not-a-sha256-hash']},
+      },
+      imageResources,
+      dynamicImageResources,
+    )).toThrow('Invalid unavailable image hash for image provider: dgt');
   });
 
   it('resolves resource-specific timestamp and content type policies', () => {

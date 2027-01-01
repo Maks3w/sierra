@@ -1,4 +1,6 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {createHash} from 'node:crypto';
+import {imageProviders} from '@/config/imagePipelineConfig';
 
 const {createWorkerMock, recognizeMock, sharpMock} = vi.hoisted(() => ({
   createWorkerMock: vi.fn(),
@@ -272,54 +274,90 @@ describe('camera timestamps for exact image bytes', () => {
     expect(result).toBeNull();
   });
 
-  it('uses the existing DGT full-image fallback when cropped OCR finds no date', async () => {
-    let recognitionIndex = 0;
-    recognizeMock.mockImplementation(async () => {
-      recognitionIndex += 1;
-      return {
-        data: {
-          text: recognitionIndex === 10 ? '31/12/2026 16:20:00' : '',
-        },
-      };
-    });
+  it('does not run full-frame or placeholder OCR fallbacks for DGT images', async () => {
+    recognizeMock.mockResolvedValue({data: {text: ''}});
 
     const result = await getCameraTimestampInfoForImage(
       dgtUrl('92014'),
-      Buffer.from('DGT full-frame backup'),
+      Buffer.from('DGT image without a timestamp'),
     );
 
-    expect(result).toMatchObject({
-      source: 'ocr',
-      classification: 'assessed',
-      timestamp: Date.parse('2026-12-31T15:20:00.000Z'),
-    });
-    expect(recognitionIndex).toBe(10);
+    expect(result).toBeNull();
+    expect(recognizeMock).toHaveBeenCalledTimes(9);
   });
 
-  it('preserves the DGT out-of-service result', async () => {
-    let recognitionIndex = 0;
-    recognizeMock.mockImplementation(async () => {
-      recognitionIndex += 1;
-      return {
-        data: {
-          text: recognitionIndex === 11 ? 'IMAGEN NO DISPONIBLE' : '',
-        },
-      };
+  it('detects a Valdesqui provider placeholder hash across its camera resources before OCR', async () => {
+    const image = Buffer.from('test Valdesqui placeholder image');
+    const provider = imageProviders.valdesqui as {
+      unavailableImageHashes?: readonly string[];
+    };
+    const originalHashes = provider.unavailableImageHashes;
+    Object.assign(provider, {
+      unavailableImageHashes: [
+        ...(originalHashes ?? []),
+        createHash('sha256').update(image).digest('hex'),
+      ],
     });
 
+    try {
+      const result = await getCameraTimestampInfoForImage(
+        'https://valdesqui.es/~cam/parkingnew.jpg',
+        image,
+      );
+
+      expect(result).toMatchObject({
+        timestamp: null,
+        source: null,
+        classification: 'assessed',
+        uncertaintyReason: null,
+        ocrReading: null,
+        outOfService: true,
+      });
+      expect(sharpMock).not.toHaveBeenCalled();
+      expect(recognizeMock).not.toHaveBeenCalled();
+    } finally {
+      Object.assign(provider, {unavailableImageHashes: originalHashes});
+    }
+  });
+
+  it('detects a DGT placeholder by its provider image hash before OCR', async () => {
+    const image = Buffer.from('test DGT placeholder image');
+    const provider = imageProviders.dgt as {unavailableImageHashes?: readonly string[]};
+    const originalHashes = provider.unavailableImageHashes;
+    Object.assign(provider, {
+      unavailableImageHashes: [
+        ...(originalHashes ?? []),
+        createHash('sha256').update(image).digest('hex'),
+      ],
+    });
+
+    try {
+      const result = await getCameraTimestampInfoForImage(dgtUrl('92014'), image);
+
+      expect(result).toMatchObject({
+        timestamp: null,
+        source: null,
+        classification: 'assessed',
+        uncertaintyReason: null,
+        ocrReading: null,
+        outOfService: true,
+      });
+      expect(sharpMock).not.toHaveBeenCalled();
+      expect(recognizeMock).not.toHaveBeenCalled();
+    } finally {
+      Object.assign(provider, {unavailableImageHashes: originalHashes});
+    }
+  });
+
+  it('continues timestamp OCR when Valdesqui image bytes do not match the placeholder hash', async () => {
     const result = await getCameraTimestampInfoForImage(
-      dgtUrl('92015'),
-      Buffer.from('DGT unavailable placeholder'),
+      'https://valdesqui.es/~cam/estadiumnew.jpg',
+      Buffer.from('a different Valdesqui camera image'),
     );
 
-    expect(result).toMatchObject({
-      timestamp: null,
-      source: null,
-      classification: 'assessed',
-      uncertaintyReason: null,
-      outOfService: true,
-    });
-    expect(recognitionIndex).toBe(11);
+    expect(result?.outOfService).not.toBe(true);
+    expect(sharpMock).toHaveBeenCalled();
+    expect(recognizeMock).toHaveBeenCalled();
   });
 
   it('keeps a time-only OCR reading unverified without inferring a capture date', async () => {
