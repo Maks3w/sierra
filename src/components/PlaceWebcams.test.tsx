@@ -24,8 +24,6 @@ const webcam = (name: string, file: string): Webcam => ({
   name,
   providerName: 'DGT',
   providerImage: name,
-  refreshInterval: 5,
-  delayTime: 10,
   url: `https://example.test/${file}.jpg`,
 });
 

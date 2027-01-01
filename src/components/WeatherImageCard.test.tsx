@@ -27,18 +27,21 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-it('keeps a Cotos image visible and reports a warning between one and twelve hours', async () => {
+it('keeps a Cotos image visible and reports a warning after grace through twelve hours', async () => {
   vi.mocked(getWeatherImageFreshness).mockResolvedValue({
     status: 'warning',
-    ageMinutes: 60,
-    capturedAt: 1_798_742_400_000 - 60 * 60_000,
+    ageMinutes: 120,
+    capturedAt: 1_798_742_400_000 - 120 * 60_000,
     captureSource: 'ocr',
     classification: 'assessed',
     uncertaintyReason: null,
-    ocrReading: '31/12/2026 16:00:00',
+    ocrReading: '31/12/2026 15:00:00',
     ocrTime: null,
     checkedAt: 1_798_742_400_000,
-    freshUntilMinutes: 59,
+    refreshIntervalMinutes: 5,
+    providerDelayMinutes: 0,
+    refreshGraceMinutes: 60,
+    freshUntilMinutes: 119,
     hideAfterMinutes: 721,
   });
 
@@ -48,22 +51,25 @@ it('keeps a Cotos image visible and reports a warning between one and twelve hou
   expect(image.getAttribute('src')).toContain(encodeURIComponent(`${weather.value}?t=1798742400000`));
   expect(screen.getByText('Antigua')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', {name: /Antigua/}));
-  expect(screen.getByText('Hace 60 min')).toBeTruthy();
+  expect(screen.getByText('Hace 120 min')).toBeTruthy();
 });
 
 it('keeps a frozen image visible but marks it stale', async () => {
   vi.mocked(getWeatherImageFreshness).mockResolvedValue({
     status: 'frozen',
-    ageMinutes: 61,
-    capturedAt: 1_798_742_400_000 - 61 * 60_000,
+    ageMinutes: 121,
+    capturedAt: 1_798_742_400_000 - 121 * 60_000,
     captureSource: 'ocr',
     classification: 'assessed',
     uncertaintyReason: null,
-    ocrReading: '31/12/2026 15:59:00',
+    ocrReading: '31/12/2026 14:59:00',
     ocrTime: null,
     checkedAt: 1_798_742_400_000,
-    freshUntilMinutes: 59,
-    hideAfterMinutes: 60,
+    refreshIntervalMinutes: 5,
+    providerDelayMinutes: 0,
+    refreshGraceMinutes: 60,
+    freshUntilMinutes: 119,
+    hideAfterMinutes: 120,
   });
 
   render(await WeatherImageCard({weather, placeName: 'Navacerrada'}));
@@ -71,7 +77,7 @@ it('keeps a frozen image visible but marks it stale', async () => {
   expect(screen.getByRole('img', {name: 'Temperatura'})).toBeTruthy();
   expect(screen.getByRole('button', {name: /Antigua/})).toBeTruthy();
   fireEvent.click(screen.getByRole('button', {name: /Antigua/}));
-  expect(screen.getByText('Hace 61 min')).toBeTruthy();
+  expect(screen.getByText('Hace 121 min')).toBeTruthy();
 });
 
 it('keeps the image visible when its age cannot be determined', async () => {
@@ -85,7 +91,10 @@ it('keeps the image visible when its age cannot be determined', async () => {
     ocrReading: null,
     ocrTime: null,
     checkedAt: 1_798_742_400_000,
-    freshUntilMinutes: 59,
+    refreshIntervalMinutes: 5,
+    providerDelayMinutes: 0,
+    refreshGraceMinutes: 60,
+    freshUntilMinutes: 119,
     hideAfterMinutes: 721,
   });
 
@@ -100,7 +109,9 @@ it('keeps the image visible when its age cannot be determined', async () => {
   expect(screen.getByRole('img', {name: 'Temperatura'})).toBeTruthy();
   expect(screen.queryByText(/recurso no disponible/)).toBeNull();
   fireEvent.click(screen.getByRole('button', {name: /Sin verificar/}));
-  expect(screen.getAllByText('No disponible')).toHaveLength(4);
+  expect(screen.getAllByText('No disponible')).toHaveLength(2);
+  expect(screen.getByText('Último intento')).toBeTruthy();
+  expect(screen.getByText('Fecha de captura sin verificar')).toBeTruthy();
 });
 
 it('shows uncertain weather OCR without marking the image fresh or frozen', async () => {
@@ -114,8 +125,11 @@ it('shows uncertain weather OCR without marking the image fresh or frozen', asyn
     ocrReading: '31/12/2020 16:20:00',
     ocrTime: null,
     checkedAt: 1_798_742_400_000,
-    freshUntilMinutes: 59,
-    hideAfterMinutes: 60,
+    refreshIntervalMinutes: 5,
+    providerDelayMinutes: 0,
+    refreshGraceMinutes: 60,
+    freshUntilMinutes: 119,
+    hideAfterMinutes: 120,
   });
   const card = await WeatherImageCard({weather, placeName: 'Navacerrada'});
   const {container} = render(
@@ -143,6 +157,36 @@ it('shows weather imagery with a verification indicator while OCR is pending', (
   expect(screen.getByText('Verificando…')).toBeTruthy();
 });
 
+it('shows the refresh grace period resolved from the image configuration', async () => {
+  vi.mocked(getWeatherImageFreshness).mockResolvedValue({
+    status: 'fresh',
+    ageMinutes: 74,
+    capturedAt: 1_798_742_400_000 - 74 * 60_000,
+    captureSource: 'ocr',
+    classification: 'assessed',
+    uncertaintyReason: null,
+    ocrReading: '31/12/2026 15:46:00',
+    ocrTime: null,
+    checkedAt: 1_798_742_400_000,
+    refreshIntervalMinutes: 5,
+    providerDelayMinutes: 0,
+    refreshGraceMinutes: 60,
+    freshUntilMinutes: 119,
+    hideAfterMinutes: 120,
+  });
+
+  render(await WeatherImageCard({weather, placeName: 'Navacerrada'}));
+
+  expect(vi.mocked(getWeatherImageFreshness).mock.calls[0]).toEqual([
+    weather.value,
+    {'Referer': 'https://meteocercedilla.com/'},
+  ]);
+  expect(screen.getByRole('button', {name: /En plazo/})).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', {name: /En plazo/}));
+  expect(screen.getByText('Gracia del proveedor')).toBeTruthy();
+  expect(screen.getByText('60 min')).toBeTruthy();
+});
+
 it('shows a failed weather image as a card in the collapsed unavailable section and removes it after recovery', async () => {
   vi.mocked(getWeatherImageFreshness).mockResolvedValue({
     status: 'fresh',
@@ -154,8 +198,11 @@ it('shows a failed weather image as a card in the collapsed unavailable section 
     ocrReading: '31/12/2026 16:55:00',
     ocrTime: null,
     checkedAt: 1_798_742_400_000,
-    freshUntilMinutes: 59,
-    hideAfterMinutes: 60,
+    refreshIntervalMinutes: 5,
+    providerDelayMinutes: 0,
+    refreshGraceMinutes: 60,
+    freshUntilMinutes: 119,
+    hideAfterMinutes: 120,
   });
   const card = await WeatherImageCard({weather, placeName: 'Cotos'});
   const {container} = render(

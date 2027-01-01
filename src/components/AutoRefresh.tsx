@@ -1,34 +1,23 @@
 'use client';
 
-import {useEffect} from 'react';
+import {type ReactNode, useCallback} from 'react';
 import {useRouter} from 'next/navigation';
+import {RefreshScheduleContext, useRefreshScheduler} from '@/hooks/useRefreshScheduler';
 
 interface AutoRefreshProps {
   /** Seconds between refreshes while the page is visible. */
   interval: number;
+  children?: ReactNode;
 }
 
-export default function AutoRefresh({interval}: AutoRefreshProps) {
+export default function AutoRefresh({interval, children}: AutoRefreshProps) {
   const router = useRouter();
+  const refresh = useCallback(() => router.refresh(), [router]);
+  const nextAttemptAt = useRefreshScheduler(interval * 1000, refresh);
 
-  useEffect(() => {
-    let lastRefresh = Date.now();
-
-    const refreshIfDue = () => {
-      if (document.visibilityState === 'hidden') return;
-      // Timers can fire slightly early, so allow a small margin.
-      if (Date.now() - lastRefresh < interval * 1000 - 500) return;
-      lastRefresh = Date.now();
-      router.refresh();
-    };
-
-    const timer = window.setInterval(refreshIfDue, interval * 1000);
-    document.addEventListener('visibilitychange', refreshIfDue);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', refreshIfDue);
-    };
-  }, [interval, router]);
-
-  return null;
+  return (
+    <RefreshScheduleContext.Provider value={nextAttemptAt}>
+      {children}
+    </RefreshScheduleContext.Provider>
+  );
 }

@@ -7,7 +7,7 @@ import ImageFreshness from './ImageFreshness';
 import CardTitle from './CardTitle';
 import {imageTimestampDefaults, resolveImagePipelineConfig} from '@/config/imagePipelineConfig';
 import type {CameraFreshness, CameraTimestampInfo} from '@/lib/webcams/cameraTimestamp';
-import {Webcam} from '@/types/Places';
+import {Webcam, type CameraRefreshAttempt} from '@/types/Places';
 import {useUnavailableResource} from '@/components/UnavailableResources';
 
 interface WebcamCardProps {
@@ -54,10 +54,18 @@ const WebcamCard = ({
 }: WebcamCardProps) => {
   const [snapshot, setSnapshot] = useState<CameraTimestampInfo | null>(null);
   const [snapshotAgeMinutes, setSnapshotAgeMinutes] = useState<number | null>(null);
+  const [refreshAttempt, setRefreshAttempt] = useState<CameraRefreshAttempt | null>(null);
+  const [nextAttemptAt, setNextAttemptAt] = useState<number | null>(null);
   const [verificationStatus, setVerificationStatus] = useState<'verifying' | 'ready' | 'error'>('verifying');
   const [unavailableReason, setUnavailableReason] = useState<string | null>(null);
   const [isOutOfService, setIsOutOfService] = useState(false);
   const reportUnavailable = useUnavailableResource(webcam.url, title, 'camera');
+  const handleRefreshAttempt = useCallback((attempt: CameraRefreshAttempt) => {
+    setRefreshAttempt(attempt);
+  }, []);
+  const handleNextAttemptAt = useCallback((nextAttempt: number | null) => {
+    setNextAttemptAt(nextAttempt);
+  }, []);
   const handleSnapshot = useCallback((info: CameraTimestampInfo | null, pending: boolean) => {
     if (pending) {
       setSnapshot(null);
@@ -98,46 +106,62 @@ const WebcamCard = ({
       setUnavailableReason(reason ?? 'La imagen de la cámara no está disponible.');
     }
   }, [isOutOfService]);
+  const freshness = useMemo(() => resolveImagePipelineConfig(new URL(webcam.url))?.freshness
+    ?? imageTimestampDefaults.freshness, [webcam.url]);
   const snapshotFreshness: CameraFreshness = useMemo(() => ({
     ageMinutes: snapshotAgeMinutes,
     capturedAt: snapshot?.timestamp ?? null,
     lastModified: snapshot?.lastModified ?? null,
-    hideAfterMinutes: (
-      resolveImagePipelineConfig(new URL(webcam.url))?.freshness.maxAgeMs
-      ?? imageTimestampDefaults.freshness.maxAgeMs
-    ) / 60_000,
+    hideAfterMinutes: Math.max(
+      freshness.maxAgeMs / 60_000,
+      freshness.refreshIntervalMinutes + freshness.providerDelayMinutes + freshness.refreshGraceMinutes + 1,
+    ),
     captureSource: snapshot?.source ?? null,
     classification: snapshot?.classification ?? 'assessed',
     uncertaintyReason: snapshot?.uncertaintyReason ?? null,
     ocrReading: snapshot?.ocrReading ?? null,
     ocrTime: snapshot?.ocrTime ?? null,
     outOfService: verificationStatus === 'ready' && Boolean(snapshot?.outOfService),
-  }), [snapshot, snapshotAgeMinutes, verificationStatus, webcam.url]);
+  }), [
+    freshness.maxAgeMs,
+    freshness.providerDelayMinutes,
+    freshness.refreshGraceMinutes,
+    freshness.refreshIntervalMinutes,
+    snapshot,
+    snapshotAgeMinutes,
+    verificationStatus,
+  ]);
+  const refreshGraceMinutes = freshness.refreshGraceMinutes;
   const unavailable = Boolean(unavailableReason) || isOutOfService;
   const card = useMemo(() => (
     <div className="bg-gray-800 rounded-lg shadow-md overflow-hidden">
       <ImageFreshness
         {...snapshotFreshness}
         outOfService={unavailable}
-        freshUntilMinutes={webcam.refreshInterval + webcam.delayTime}
+        freshUntilMinutes={freshness.refreshIntervalMinutes + freshness.providerDelayMinutes + refreshGraceMinutes}
         titleCategory="camera"
         title={title}
         href={href}
         linkLabel={linkLabel}
         prefetch={prefetch}
-        refreshInterval={webcam.refreshInterval}
-        delayTime={webcam.delayTime}
+        refreshInterval={freshness.refreshIntervalMinutes}
+        delayTime={freshness.providerDelayMinutes}
+        refreshGraceMinutes={refreshGraceMinutes}
+        refreshAttempt={refreshAttempt}
+        nextAttemptAt={nextAttemptAt}
         verificationStatus={verificationStatus}
       >
         <WebcamImage
           webcam={webcam}
           className="max-w-full h-auto cursor-pointer"
           onSnapshot={handleSnapshot}
+          onRefreshAttempt={handleRefreshAttempt}
+          onNextAttemptAt={handleNextAttemptAt}
           onAvailabilityChange={handleAvailabilityChange}
         />
       </ImageFreshness>
     </div>
-  ), [handleAvailabilityChange, handleSnapshot, href, linkLabel, prefetch, snapshotFreshness, title, unavailable, verificationStatus, webcam]);
+  ), [freshness, handleAvailabilityChange, handleNextAttemptAt, handleRefreshAttempt, handleSnapshot, href, linkLabel, nextAttemptAt, prefetch, refreshAttempt, refreshGraceMinutes, snapshotFreshness, title, unavailable, verificationStatus, webcam]);
 
   useEffect(() => {
     if (availabilityMode === 'dynamic') {

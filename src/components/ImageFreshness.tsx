@@ -8,6 +8,7 @@ import type {
   ImageTimestampSource,
   ImageTimestampUncertaintyReason,
 } from '@/lib/images/timestampTypes';
+import type {CameraRefreshAttempt, CameraRefreshAttemptResult} from '@/types/Places';
 
 type FreshnessStatus = 'fresh' | 'delayed' | 'hidden' | 'unknown' | 'uncertain' | 'unavailable';
 
@@ -30,6 +31,11 @@ interface ImageFreshnessProps {
   prefetch?: boolean;
   refreshInterval?: number | null;
   delayTime?: number | null;
+  refreshGraceMinutes?: number | null;
+  refreshAttempt?: CameraRefreshAttempt | null;
+  lastAttemptAt?: number | null;
+  lastAttemptResult?: string;
+  nextAttemptAt?: number | null;
   hiddenReason?: string;
   forceUnavailable?: boolean;
   outOfService?: boolean;
@@ -100,6 +106,39 @@ const formatLastModified = (value: string): string => {
     : value;
 };
 
+const formatDateTime = (timestamp: number): ReactNode => {
+  const date = new Date(timestamp);
+  return (
+    <time dateTime={date.toISOString()}>
+      {new Intl.DateTimeFormat('es-ES', {
+        dateStyle: 'medium',
+        timeStyle: 'medium',
+        timeZone: 'Europe/Madrid',
+      }).format(date)}
+    </time>
+  );
+};
+
+const formatRefreshAttemptResult = (result: CameraRefreshAttemptResult, error?: string): string => {
+  switch (result) {
+    case 'pending': return 'En curso';
+    case 'checked': return 'Fecha de captura comprobada';
+    case 'newer': return 'Captura más reciente';
+    case 'unchanged': return 'La captura no ha cambiado';
+    case 'older': return 'La fecha de captura es anterior';
+    case 'unverified': return 'Fecha de captura sin verificar';
+    case 'out-of-service': return 'La cámara indica que está fuera de servicio';
+    case 'error': return error ? `Error: ${error}` : 'Error al actualizar';
+  }
+};
+
+const getAttemptDelay = (attempt: CameraRefreshAttempt): string => {
+  const delayMinutes = Math.floor(Math.max(0, attempt.startedAt - attempt.scheduledAt) / 60_000);
+  return delayMinutes === 0
+    ? 'En hora (menos de 1 min de retraso)'
+    : `${delayMinutes} min tarde`;
+};
+
 export default function ImageFreshness(props: ImageFreshnessProps) {
   return <FreshnessTicker {...props}/>;
 }
@@ -123,6 +162,11 @@ function FreshnessTicker({
   prefetch = true,
   refreshInterval,
   delayTime,
+  refreshGraceMinutes,
+  refreshAttempt = null,
+  lastAttemptAt = null,
+  lastAttemptResult,
+  nextAttemptAt,
   hiddenReason,
   forceUnavailable = false,
   outOfService = false,
@@ -293,6 +337,48 @@ function FreshnessTicker({
             <>
               <dt>Retraso del proveedor</dt>
               <dd>{delayTime === null ? 'No disponible' : `${delayTime} min estimados`}</dd>
+            </>
+          )}
+          {refreshGraceMinutes !== undefined && (
+            <>
+              <dt>Gracia del proveedor</dt>
+              <dd>{refreshGraceMinutes === null ? 'No disponible' : `${refreshGraceMinutes} min`}</dd>
+            </>
+          )}
+          {titleCategory === 'camera' && (
+            <>
+              <dt>Último intento</dt>
+              <dd>
+                {refreshAttempt
+                  ? formatDateTime(refreshAttempt.startedAt)
+                  : 'Todavía no se ha intentado'}
+              </dd>
+              <dt>Resultado</dt>
+              <dd>
+                {refreshAttempt
+                  ? formatRefreshAttemptResult(refreshAttempt.result, refreshAttempt.error)
+                  : 'Sin intentos registrados'}
+              </dd>
+              {refreshAttempt && (
+                <>
+                  <dt>Desfase del temporizador</dt>
+                  <dd>{getAttemptDelay(refreshAttempt)}</dd>
+                </>
+              )}
+            </>
+          )}
+          {titleCategory === 'weather' && (
+            <>
+              <dt>Último intento</dt>
+              <dd>{lastAttemptAt === null ? 'Todavía no se ha intentado' : formatDateTime(lastAttemptAt)}</dd>
+              <dt>Resultado</dt>
+              <dd>{lastAttemptResult ?? 'Sin verificar'}</dd>
+            </>
+          )}
+          {nextAttemptAt !== undefined && (
+            <>
+              <dt>Próximo intento</dt>
+              <dd>{nextAttemptAt === null ? 'No programado' : formatDateTime(nextAttemptAt)}</dd>
             </>
           )}
         </dl>

@@ -60,8 +60,7 @@ export default async function PmvPage() {
 
   return (
     <UnavailableResourcesProvider>
-    <>
-      <AutoRefresh interval={REFRESH_INTERVAL}/>
+    <AutoRefresh interval={REFRESH_INTERVAL}>
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-2">
           <h1 className="text-2xl font-bold">Carreteras</h1>
@@ -113,7 +112,7 @@ export default async function PmvPage() {
           ),
         }))}
       />
-    </>
+    </AutoRefresh>
     </UnavailableResourcesProvider>
   );
 }

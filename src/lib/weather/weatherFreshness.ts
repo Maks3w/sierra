@@ -7,9 +7,6 @@ import type {
   ImageTimestampUncertaintyReason,
 } from '@/lib/images/timestampTypes';
 
-const HOUR_MS = 60 * 60 * 1000;
-const COTOS_WARNING_MAX_AGE_MS = 12 * HOUR_MS;
-
 export type WeatherImageFreshnessStatus = 'fresh' | 'warning' | 'frozen' | 'unknown';
 
 export interface WeatherImageFreshness {
@@ -23,6 +20,9 @@ export interface WeatherImageFreshness {
   ocrReading: string | null;
   ocrTime: string | null;
   checkedAt: number;
+  refreshIntervalMinutes: number;
+  providerDelayMinutes: number;
+  refreshGraceMinutes: number;
   freshUntilMinutes: number;
   hideAfterMinutes: number;
 }
@@ -30,18 +30,23 @@ export interface WeatherImageFreshness {
 export const getWeatherImageFreshness = async (
   url: string,
   headers: Record<string, string> | undefined,
-  placeName: string,
   now?: number,
 ): Promise<WeatherImageFreshness> => {
   const timestampInfo = await getCameraTimestampInfo(url, headers);
   const checkedAt = now ?? Date.now();
   const freshness = resolveImagePipelineConfig(new URL(url))?.freshness
     ?? imageTimestampDefaults.freshness;
-  const freshnessMinutes = freshness.maxAgeMs / 60_000;
-  const freshUntilMinutes = freshnessMinutes - 1;
-  const hideAfterMinutes = placeName === 'Cotos'
-    ? COTOS_WARNING_MAX_AGE_MS / 60_000 + 1
-    : freshnessMinutes;
+  const refreshGraceMinutes = freshness.refreshGraceMinutes;
+  const freshnessWithGrace = {
+    ...freshness,
+    maxAgeMs: freshness.maxAgeMs + refreshGraceMinutes * 60_000,
+  };
+  const effectiveFreshnessMinutes = freshnessWithGrace.maxAgeMs / 60_000;
+  const freshUntilMinutes = Math.ceil(effectiveFreshnessMinutes) - 1;
+  const hideAfterMinutes = Math.max(
+    freshness.warningUntilMinutes === null ? 0 : freshness.warningUntilMinutes + 1,
+    Math.ceil(effectiveFreshnessMinutes),
+  );
   const classification = timestampInfo?.classification ?? 'assessed';
   const uncertaintyReason = timestampInfo?.uncertaintyReason ?? null;
   const ocrReading = timestampInfo?.ocrReading ?? null;
@@ -63,6 +68,9 @@ export const getWeatherImageFreshness = async (
       ocrReading,
       ocrTime,
       checkedAt,
+      refreshIntervalMinutes: freshness.refreshIntervalMinutes,
+      providerDelayMinutes: freshness.providerDelayMinutes,
+      refreshGraceMinutes,
       freshUntilMinutes,
       hideAfterMinutes,
     };
@@ -71,7 +79,7 @@ export const getWeatherImageFreshness = async (
   const timestamp = timestampInfo.timestamp;
   const ageMs = checkedAt - timestamp;
   const ageMinutes = Math.max(0, Math.floor(ageMs / 60_000));
-  if (isImageTimestampRecent(new Date(timestamp), new Date(checkedAt), freshness)) {
+  if (isImageTimestampRecent(new Date(timestamp), new Date(checkedAt), freshnessWithGrace)) {
     return {
       status: 'fresh',
       ageMinutes,
@@ -83,12 +91,19 @@ export const getWeatherImageFreshness = async (
       ocrReading,
       ocrTime,
       checkedAt,
+      refreshIntervalMinutes: freshness.refreshIntervalMinutes,
+      providerDelayMinutes: freshness.providerDelayMinutes,
+      refreshGraceMinutes,
       freshUntilMinutes,
       hideAfterMinutes,
     };
   }
 
-  if (placeName === 'Cotos' && ageMs >= 0 && ageMs <= COTOS_WARNING_MAX_AGE_MS) {
+  if (
+    freshness.warningUntilMinutes !== null &&
+    ageMs >= 0 &&
+    ageMs <= freshness.warningUntilMinutes * 60_000
+  ) {
     return {
       status: 'warning',
       ageMinutes,
@@ -100,6 +115,9 @@ export const getWeatherImageFreshness = async (
       ocrReading,
       ocrTime,
       checkedAt,
+      refreshIntervalMinutes: freshness.refreshIntervalMinutes,
+      providerDelayMinutes: freshness.providerDelayMinutes,
+      refreshGraceMinutes,
       freshUntilMinutes,
       hideAfterMinutes,
     };
@@ -116,6 +134,9 @@ export const getWeatherImageFreshness = async (
     ocrReading,
     ocrTime,
     checkedAt,
+    refreshIntervalMinutes: freshness.refreshIntervalMinutes,
+    providerDelayMinutes: freshness.providerDelayMinutes,
+    refreshGraceMinutes,
     freshUntilMinutes,
     hideAfterMinutes,
   };

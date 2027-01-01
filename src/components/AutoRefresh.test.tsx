@@ -1,4 +1,4 @@
-import {render} from '@testing-library/react';
+import {act, render} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import AutoRefresh from './AutoRefresh';
 
@@ -23,11 +23,11 @@ describe('AutoRefresh', () => {
   it('refreshes on every interval while visible and stops on unmount', () => {
     const {unmount} = render(<AutoRefresh interval={60}/>);
 
-    vi.advanceTimersByTime(120_000);
+    act(() => vi.advanceTimersByTime(120_000));
     expect(router.refresh).toHaveBeenCalledTimes(2);
 
     unmount();
-    vi.advanceTimersByTime(120_000);
+    act(() => vi.advanceTimersByTime(120_000));
     expect(router.refresh).toHaveBeenCalledTimes(2);
   });
 
@@ -35,11 +35,11 @@ describe('AutoRefresh', () => {
     render(<AutoRefresh interval={60}/>);
 
     visibility = 'hidden';
-    vi.advanceTimersByTime(90_000);
+    act(() => vi.advanceTimersByTime(90_000));
     expect(router.refresh).not.toHaveBeenCalled();
 
     visibility = 'visible';
-    document.dispatchEvent(new Event('visibilitychange'));
+    act(() => document.dispatchEvent(new Event('visibilitychange')));
     expect(router.refresh).toHaveBeenCalledOnce();
   });
 });

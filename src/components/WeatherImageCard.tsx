@@ -28,7 +28,6 @@ export default async function WeatherImageCard({weather, placeName}: WeatherImag
   const freshness = await getWeatherImageFreshness(
     weather.value,
     resource?.headers,
-    placeName,
   );
   const isProxy = resource?.proxy ?? false;
   const imageUrl = isProxy

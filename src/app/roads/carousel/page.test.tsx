@@ -24,8 +24,6 @@ const unavailableCamera = {
     name: 'Test camera',
     providerName: 'DGT',
     providerImage: 'M-601 PK 1',
-    refreshInterval: 5,
-    delayTime: 10,
     url: 'https://example.test/camera.jpg',
   },
 };

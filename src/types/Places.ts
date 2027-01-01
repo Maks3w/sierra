@@ -2,11 +2,27 @@ export interface Webcam {
     name: string;
     providerName: string;
     providerImage: string;
-    refreshInterval: number;
-    delayTime: number;
     url: string;
     imageResourceId?: string;
     unavailableReason?: string;
+}
+
+export type CameraRefreshAttemptResult =
+  | 'pending'
+  | 'checked'
+  | 'newer'
+  | 'unchanged'
+  | 'older'
+  | 'unverified'
+  | 'out-of-service'
+  | 'error';
+
+export interface CameraRefreshAttempt {
+  scheduledAt: number;
+  startedAt: number;
+  completedAt: number | null;
+  result: CameraRefreshAttemptResult;
+  error?: string;
 }
 
 export type WebcamDefinition = Omit<Webcam, 'url' | 'imageResourceId'> & {imageResourceId: string};

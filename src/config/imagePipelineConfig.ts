@@ -40,6 +40,10 @@ export interface ImageTimestampFreshness {
   maxAgeMs: number;
   maxFutureSkewMs: number;
   veryOldThresholdMs: number;
+  refreshIntervalMinutes: number;
+  providerDelayMinutes: number;
+  refreshGraceMinutes: number;
+  warningUntilMinutes: number | null;
 }
 
 export const imageTimestampProfiles: Readonly<Record<string, ImageTimestampProfile>> = {
@@ -111,6 +115,10 @@ export const imageTimestampDefaults = {
     maxAgeMs: 60 * 60 * 1000,
     maxFutureSkewMs: 5 * 60 * 1000,
     veryOldThresholdMs: 365 * 24 * 60 * 60 * 1000,
+    refreshIntervalMinutes: 5,
+    providerDelayMinutes: 0,
+    refreshGraceMinutes: 5,
+    warningUntilMinutes: null,
   },
 } as const;
 
@@ -147,7 +155,6 @@ export interface ImageResourceConfig {
   headers?: Record<string, string>;
   proxy?: boolean;
   timeZone?: string;
-  freshness?: Partial<ImageTimestampFreshness>;
 }
 
 export interface DynamicImageResourceConfig {
@@ -170,6 +177,7 @@ export const imageProviders = {
     extractor: 'ocr',
     timestampProfile: 'dgt_bottom_right',
     contentTypeFallback: 'image/jpeg',
+    freshness: {refreshIntervalMinutes: 5, providerDelayMinutes: 10},
     unavailableImageHashes: ['e8703ff5957fa4136be7c39ef1bc8c61d7d2c54a46537791a1fb08467145cdb3'],
   },
   valdesqui: {
@@ -184,6 +192,7 @@ export const imageProviders = {
     contentTypeFallback: 'image/jpeg',
     headers: {'Referer': 'https://meteocercedilla.com/'},
     proxy: true,
+    freshness: {refreshIntervalMinutes: 5, refreshGraceMinutes: 60, warningUntilMinutes: 720},
   },
   meteosierra: {
     extractor: 'ocr',
@@ -191,6 +200,7 @@ export const imageProviders = {
     contentTypeFallback: 'image/jpeg',
     headers: {'Referer': 'https://meteosierra.com/'},
     proxy: true,
+    freshness: {refreshIntervalMinutes: 5, refreshGraceMinutes: 60},
   },
   puertonavacerrada: {
     extractor: 'last-modified',
@@ -311,6 +321,18 @@ const isInvalidFreshness = (freshness: Partial<ImageTimestampFreshness> | undefi
     )) ||
     (freshness.veryOldThresholdMs !== undefined && (
       !Number.isFinite(freshness.veryOldThresholdMs) || freshness.veryOldThresholdMs <= 0
+    )) ||
+    (freshness.refreshIntervalMinutes !== undefined && (
+      !Number.isFinite(freshness.refreshIntervalMinutes) || freshness.refreshIntervalMinutes <= 0
+    )) ||
+    (freshness.providerDelayMinutes !== undefined && (
+      !Number.isFinite(freshness.providerDelayMinutes) || freshness.providerDelayMinutes < 0
+    )) ||
+    (freshness.refreshGraceMinutes !== undefined && (
+      !Number.isFinite(freshness.refreshGraceMinutes) || freshness.refreshGraceMinutes < 0
+    )) ||
+    (freshness.warningUntilMinutes !== undefined && freshness.warningUntilMinutes !== null && (
+      !Number.isFinite(freshness.warningUntilMinutes) || freshness.warningUntilMinutes < 0
     ))
   )
 );
@@ -396,9 +418,6 @@ export const validateImagePipelineConfig = (
     }
     if (isInvalidContentTypeFallback(resource.contentTypeFallback)) {
       throw new Error(`Invalid content type fallback for image resource: ${resourceId}`);
-    }
-    if (isInvalidFreshness(resource.freshness)) {
-      throw new Error(`Invalid timestamp freshness policy for image resource: ${resourceId}`);
     }
   }
 
@@ -546,15 +565,20 @@ export const resolveImagePipelineConfig = (
     proxy: resource?.proxy ?? dynamicResource?.proxy ?? provider.proxy ?? false,
     timeZone: resource?.timeZone ?? provider.timeZone ?? profile?.timeZone ?? imageTimestampDefaults.timeZone,
     freshness: {
-      maxAgeMs: resource?.freshness?.maxAgeMs
-        ?? provider.freshness?.maxAgeMs
+      maxAgeMs: provider.freshness?.maxAgeMs
         ?? imageTimestampDefaults.freshness.maxAgeMs,
-      maxFutureSkewMs: resource?.freshness?.maxFutureSkewMs
-        ?? provider.freshness?.maxFutureSkewMs
+      maxFutureSkewMs: provider.freshness?.maxFutureSkewMs
         ?? imageTimestampDefaults.freshness.maxFutureSkewMs,
-      veryOldThresholdMs: resource?.freshness?.veryOldThresholdMs
-        ?? provider.freshness?.veryOldThresholdMs
+      veryOldThresholdMs: provider.freshness?.veryOldThresholdMs
         ?? imageTimestampDefaults.freshness.veryOldThresholdMs,
+      refreshIntervalMinutes: provider.freshness?.refreshIntervalMinutes
+        ?? imageTimestampDefaults.freshness.refreshIntervalMinutes,
+      providerDelayMinutes: provider.freshness?.providerDelayMinutes
+        ?? imageTimestampDefaults.freshness.providerDelayMinutes,
+      refreshGraceMinutes: provider.freshness?.refreshGraceMinutes
+        ?? imageTimestampDefaults.freshness.refreshGraceMinutes,
+      warningUntilMinutes: provider.freshness?.warningUntilMinutes
+        ?? imageTimestampDefaults.freshness.warningUntilMinutes,
     },
     unavailableImageHashes: provider.unavailableImageHashes ?? [],
   };

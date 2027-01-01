@@ -58,8 +58,6 @@ export const getRoadCameras = async (): Promise<RoadCamera[]> => {
         name: camera.carretera,
         providerName: 'DGT',
         providerImage: `${camera.carretera} PK ${camera.pk}`,
-        refreshInterval: 5,
-        delayTime: 10,
         url: new URL(`${camera.idCamara}.jpg`, urlBase).toString(),
       },
     }));

@@ -27,7 +27,9 @@ vi.mock(import('@/lib/dgt/etrafficApi'), async (importOriginal) => {
 });
 
 
-vi.mock('@/components/AutoRefresh', () => ({default: () => null}));
+vi.mock('@/components/AutoRefresh', () => ({
+  default: ({children}: {children: React.ReactNode}) => <>{children}</>,
+}));
 
 vi.mock('@/components/dgt/DgtPmv', () => ({
   default: ({panel}: {panel?: {idPMV: string | number}}) => (

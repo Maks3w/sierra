@@ -6,6 +6,7 @@ import CardTitle from '@/components/CardTitle';
 import ImageFreshness from '@/components/ImageFreshness';
 import {useUnavailableResource} from '@/components/UnavailableResources';
 import type {WeatherImageFreshness} from '@/lib/weather/weatherFreshness';
+import {useNextRefreshAt} from '@/hooks/useRefreshScheduler';
 import type {Weather} from '@/types/Places';
 
 interface WeatherImageCardViewProps {
@@ -18,6 +19,17 @@ interface WeatherImageCardViewProps {
 
 export default function WeatherImageCardView({weather, placeName, imageUrl, isProxy = false, freshness}: WeatherImageCardViewProps) {
   const [unavailable, setUnavailable] = useState(false);
+  const scheduledNextAttemptAt = useNextRefreshAt();
+  const nextAttemptAt = freshness
+    ? scheduledNextAttemptAt ?? freshness.checkedAt + freshness.refreshIntervalMinutes * 60_000
+    : undefined;
+  const lastAttemptResult = freshness?.status === 'unknown'
+    ? 'Fecha de captura sin verificar'
+    : freshness?.status === 'warning'
+      ? 'Comprobación completada: captura desfasada dentro del aviso'
+      : freshness?.status === 'frozen'
+        ? 'Comprobación completada: captura antigua'
+        : 'Comprobación completada: captura en plazo';
   const reportUnavailable = useUnavailableResource(
     `${placeName}:${weather.type}:${weather.value}`,
     weather.type,
@@ -64,8 +76,12 @@ export default function WeatherImageCardView({weather, placeName, imageUrl, isPr
               ? 'La fecha de captura informada por la fuente no es válida.'
               : undefined
           }
-          refreshInterval={null}
-          delayTime={null}
+          refreshInterval={freshness.refreshIntervalMinutes}
+          delayTime={freshness.providerDelayMinutes}
+          refreshGraceMinutes={freshness.refreshGraceMinutes}
+          lastAttemptAt={freshness.checkedAt}
+          lastAttemptResult={lastAttemptResult}
+          nextAttemptAt={nextAttemptAt}
         >
           <div className="h-full w-full bg-white text-center">{image}</div>
         </ImageFreshness>
@@ -87,7 +103,7 @@ export default function WeatherImageCardView({weather, placeName, imageUrl, isPr
         </>
       )}
     </div>
-  ), [freshness, image, weather.type]);
+  ), [freshness, image, lastAttemptResult, nextAttemptAt, weather.type]);
 
   useEffect(() => {
     reportUnavailable(

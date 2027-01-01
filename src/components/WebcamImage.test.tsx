@@ -4,23 +4,20 @@ import {renderToString} from 'react-dom/server';
 import WebcamImage from './WebcamImage';
 import { Webcam } from '@/types/Places';
 import type {CameraTimestampInfo} from '@/lib/webcams/cameraTimestamp';
+import type {CameraRefreshAttempt} from '@/types/Places';
 
 const mockWebcam: Webcam = {
   name: 'Test Webcam',
   url: 'https://example.com/webcam.jpg',
-  refreshInterval: 1,
   providerName: 'Test Provider',
   providerImage: 'My image',
-  delayTime: 0,
 };
 
 const mockWebcamWithProxy: Webcam = {
   name: 'Test Webcam with Proxy',
   url: 'https://example.com/webcam-proxy.jpg',
-  refreshInterval: 1,
   providerName: 'Test Provider',
   providerImage: 'My image with proxy',
-  delayTime: 0,
 };
 
 beforeEach(() => {
@@ -34,6 +31,9 @@ beforeEach(() => {
         json: vi.fn().mockResolvedValue({
           timestamp: 1672531200000,
           source: 'ocr',
+          classification: 'assessed',
+          uncertaintyReason: null,
+          ocrReading: '01/01/2023 00:00:00',
         }),
       }
       : {
@@ -58,9 +58,15 @@ const renderWithInitialRefresh = async (
   webcam: Webcam,
   onSnapshot?: (info: CameraTimestampInfo | null, pending: boolean) => void,
   onAvailabilityChange?: (available: boolean, reason?: string) => void,
+  onRefreshAttempt?: (attempt: CameraRefreshAttempt) => void,
 ) => {
   const result = render(
-    <WebcamImage webcam={webcam} onSnapshot={onSnapshot} onAvailabilityChange={onAvailabilityChange}/>,
+    <WebcamImage
+      webcam={webcam}
+      onSnapshot={onSnapshot}
+      onAvailabilityChange={onAvailabilityChange}
+      onRefreshAttempt={onRefreshAttempt}
+    />,
   );
   await act(async () => {
     vi.advanceTimersByTime(0);
@@ -179,9 +185,11 @@ describe('WebcamImage', () => {
 
   it('shows the image while verification is pending and publishes its timestamp afterward', async () => {
     const onSnapshot = vi.fn();
-    await renderWithInitialRefresh(mockWebcam, onSnapshot);
+    const onRefreshAttempt = vi.fn();
+    await renderWithInitialRefresh(mockWebcam, onSnapshot, undefined, onRefreshAttempt);
 
     expect(onSnapshot).toHaveBeenLastCalledWith(null, true);
+    expect(onRefreshAttempt).toHaveBeenLastCalledWith(expect.objectContaining({result: 'pending'}));
     const image = screen.getByRole('img');
     expect(onSnapshot).not.toHaveBeenCalledWith(
       expect.objectContaining({timestamp: 1672531200000}),
@@ -214,7 +222,13 @@ describe('WebcamImage', () => {
 
     resolveVerification({
       ok: true,
-      json: async () => ({timestamp: 1672531200000, source: 'ocr'}),
+      json: async () => ({
+        timestamp: 1672531200000,
+        source: 'ocr',
+        classification: 'assessed',
+        uncertaintyReason: null,
+        ocrReading: '01/01/2023 00:00:00',
+      }),
     } as Response);
     await act(async () => {
       await verificationResponse;
@@ -224,6 +238,76 @@ describe('WebcamImage', () => {
       expect.objectContaining({timestamp: 1672531200000, source: 'ocr'}),
       false,
     );
+    expect(onRefreshAttempt).toHaveBeenLastCalledWith(expect.objectContaining({result: 'checked'}));
+  });
+
+  it('refreshes immediately after the tab becomes visible when the timer is overdue', async () => {
+    const onRefreshAttempt = vi.fn();
+    render(
+      <WebcamImage webcam={mockWebcam} onRefreshAttempt={onRefreshAttempt}/>,
+    );
+
+    await act(async () => {
+      vi.advanceTimersByTime(0);
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(vi.mocked(fetch).mock.calls.filter(([, options]) => options?.method !== 'POST')).toHaveLength(1);
+
+    const visibilityDescriptor = Object.getOwnPropertyDescriptor(document, 'visibilityState');
+    Object.defineProperty(document, 'visibilityState', {configurable: true, value: 'hidden'});
+    await act(async () => {
+      vi.advanceTimersByTime(7 * 60 * 1000);
+    });
+    expect(vi.mocked(fetch).mock.calls.filter(([, options]) => options?.method !== 'POST')).toHaveLength(1);
+
+    Object.defineProperty(document, 'visibilityState', {configurable: true, value: 'visible'});
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(vi.mocked(fetch).mock.calls.filter(([, options]) => options?.method !== 'POST')).toHaveLength(2);
+    expect(onRefreshAttempt).toHaveBeenLastCalledWith(expect.objectContaining({
+      scheduledAt: Date.parse('2023-01-01T00:05:00.000Z'),
+      startedAt: Date.parse('2023-01-01T00:07:00.000Z'),
+      result: 'pending',
+    }));
+    if (visibilityDescriptor) {
+      Object.defineProperty(document, 'visibilityState', visibilityDescriptor);
+    }
+  });
+
+  it('reports an unchanged result when the provider returns the same verified capture', async () => {
+    const onSnapshot = vi.fn();
+    const onRefreshAttempt = vi.fn();
+    await renderWithInitialRefresh(mockWebcam, onSnapshot, undefined, onRefreshAttempt);
+
+    await act(async () => {
+      fireEvent.load(screen.getByRole('img'));
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(onRefreshAttempt).toHaveBeenLastCalledWith(expect.objectContaining({result: 'checked'}));
+
+    await act(async () => {
+      vi.advanceTimersByTime(5 * 60_000);
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    await act(async () => {
+      fireEvent.load(screen.getByRole('img'));
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(onRefreshAttempt).toHaveBeenLastCalledWith(expect.objectContaining({result: 'unchanged'}));
   });
 
   it('does not request OCR when verification is disabled', async () => {

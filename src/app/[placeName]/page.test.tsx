@@ -9,8 +9,6 @@ vi.mock('@/config/placesConfig', () => ({
       name: 'Test camera',
       providerName: 'DGT',
       providerImage: 'Test image',
-      refreshInterval: 5,
-      delayTime: 10,
       url: 'https://example.test/camera.jpg',
     }],
     infoNieve: 26,

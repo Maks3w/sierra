@@ -8,9 +8,11 @@ import StopTimes from "@/components/crtm/StopTimes";
 import {Suspense} from "react";
 import Section from "@/components/Section";
 import CardTitle from "@/components/CardTitle";
+import AutoRefresh from '@/components/AutoRefresh';
 import {PublicTransportDirection, PublicTransportType} from "@/types/Places";
 import {UnavailableResourcesProvider} from '@/components/UnavailableResources';
 import UnavailableResourcesSummary from '@/components/UnavailableResourcesSummary';
+import {imageTimestampDefaults, resolveImagePipelineConfig} from '@/config/imagePipelineConfig';
 
 export const maxDuration = 30;
 
@@ -43,9 +45,15 @@ export default async function Home({params}: {
   }
 
   const {infoNieve, socialNetwork, weather: weatherSources, publicTransport} = selectedPlace;
+  const imageWeatherSources = weatherSources.filter((weather) => Boolean(weather.imageResourceId));
+  const weatherRefreshIntervalMinutes = imageWeatherSources.length > 0
+    ? Math.min(...imageWeatherSources.map(({value}) => (
+      resolveImagePipelineConfig(new URL(value))?.freshness.refreshIntervalMinutes
+      ?? imageTimestampDefaults.freshness.refreshIntervalMinutes
+    )))
+    : null;
 
-  return (
-    <UnavailableResourcesProvider>
+  const pageContent = (
     <div>
       <div className="mb-4 flex flex-wrap items-baseline gap-x-3 gap-y-2">
         <h1 className="text-2xl font-bold">{selectedPlace.name}</h1>
@@ -110,6 +118,13 @@ export default async function Home({params}: {
         ))}
       </Section>}
     </div>
+  );
+
+  return (
+    <UnavailableResourcesProvider>
+      {weatherRefreshIntervalMinutes === null
+        ? pageContent
+        : <AutoRefresh interval={weatherRefreshIntervalMinutes * 60}>{pageContent}</AutoRefresh>}
     </UnavailableResourcesProvider>
   );
 }

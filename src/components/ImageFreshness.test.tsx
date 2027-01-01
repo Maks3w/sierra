@@ -8,6 +8,31 @@ afterEach(() => {
 });
 
 describe('ImageFreshness', () => {
+  it('shows the last validation result and next attempt time for a weather image', () => {
+    render(
+      <ImageFreshness
+        ageMinutes={5}
+        capturedAt={Date.parse('2026-12-31T16:00:00.000Z')}
+        freshUntilMinutes={10}
+        hideAfterMinutes={60}
+        titleCategory="weather"
+        title="Temperatura"
+        lastAttemptAt={Date.parse('2026-12-31T16:00:00.000Z')}
+        lastAttemptResult="Comprobación completada: captura en plazo"
+        nextAttemptAt={Date.parse('2026-12-31T16:05:00.000Z')}
+      >
+        <div role="img" aria-label="Temperatura"/>
+      </ImageFreshness>,
+    );
+
+    fireEvent.click(screen.getByRole('button', {name: /En plazo/}));
+
+    expect(screen.getByText('Último intento')).toBeTruthy();
+    expect(screen.getByText('Comprobación completada: captura en plazo')).toBeTruthy();
+    expect(screen.getByText('Próximo intento')).toBeTruthy();
+    expect(screen.getByText('31 dic 2026, 17:05:00')).toBeTruthy();
+  });
+
   it('shows Last-Modified in the same date format as OCR in the details dropdown', () => {
     const lastModified = 'Wed, 31 Dec 2026 15:20:00 GMT';
     render(
@@ -199,6 +224,39 @@ describe('ImageFreshness', () => {
     expect(detailsButton).toBeTruthy();
     fireEvent.click(detailsButton);
     expect(screen.getAllByText('No disponible')).toHaveLength(2);
+  });
+
+  it('shows when the last refresh attempt ran and how it finished', () => {
+    render(
+      <ImageFreshness
+        ageMinutes={5}
+        capturedAt={Date.parse('2026-12-31T16:00:00.000Z')}
+        freshUntilMinutes={15}
+        hideAfterMinutes={60}
+        titleCategory="camera"
+        title="Cámara de prueba"
+        refreshInterval={5}
+        delayTime={5}
+        refreshGraceMinutes={5}
+        refreshAttempt={{
+          scheduledAt: Date.parse('2026-12-31T16:10:00.000Z'),
+          startedAt: Date.parse('2026-12-31T16:12:00.000Z'),
+          completedAt: Date.parse('2026-12-31T16:13:00.000Z'),
+          result: 'unchanged',
+        }}
+      >
+        <div role="img" aria-label="Cámara de prueba"/>
+      </ImageFreshness>,
+    );
+
+    expect(screen.getByRole('button', {name: /En plazo/})).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', {name: /En plazo/}));
+
+    expect(screen.getByText('Gracia del proveedor')).toBeTruthy();
+    expect(screen.getByText('Último intento')).toBeTruthy();
+    expect(screen.getByText('31 dic 2026, 17:12:00')).toBeTruthy();
+    expect(screen.getByText('La captura no ha cambiado')).toBeTruthy();
+    expect(screen.getByText(/2 min tarde/)).toBeTruthy();
   });
 
   it('marks a recognized unavailable image with a red label while keeping it visible', () => {

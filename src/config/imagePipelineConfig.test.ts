@@ -125,6 +125,26 @@ describe('image pipeline configuration', () => {
     )).toThrow('Invalid origin for dynamic image resource');
   });
 
+  it('rejects invalid freshness grace and warning limits', () => {
+    expect(() => validateImagePipelineConfig(
+      {
+        ...imageProviders,
+        dgt: {...imageProviders.dgt, freshness: {refreshGraceMinutes: -1}},
+      },
+      {},
+      [],
+    )).toThrow('Invalid timestamp freshness policy for image provider: dgt');
+
+    expect(() => validateImagePipelineConfig(
+      {
+        ...imageProviders,
+        dgt: {...imageProviders.dgt, freshness: {refreshIntervalMinutes: 0}},
+      },
+      {},
+      [],
+    )).toThrow('Invalid timestamp freshness policy for image provider: dgt');
+  });
+
   it('resolves provider defaults with resource-specific overrides', () => {
     expect(resolveImagePipelineConfig(
       new URL('https://meteocercedilla.com/estacion/heatchillcomp.png'),
@@ -173,9 +193,22 @@ describe('image pipeline configuration', () => {
 
   it('resolves resource-specific timestamp and content type policies', () => {
     const url = 'https://images.example/weather.png';
+    const providers = {
+      ...imageProviders,
+      meteosierra: {
+        ...imageProviders.meteosierra,
+        freshness: {
+          maxAgeMs: 2 * 60 * 1000,
+          refreshIntervalMinutes: 15,
+          providerDelayMinutes: 10,
+          refreshGraceMinutes: 15,
+          warningUntilMinutes: 180,
+        },
+      },
+    };
     const settings = resolveImagePipelineConfig(
       new URL(url),
-      imageProviders,
+      providers,
       {
         ...imageResources,
         'test.weather': {
@@ -183,7 +216,6 @@ describe('image pipeline configuration', () => {
           providerId: 'meteosierra',
           timestampProfile: 'meteosierra_weather_bottom',
           timeZone: 'America/New_York',
-          freshness: {maxAgeMs: 2 * 60 * 1000},
           contentTypeFallback: null,
         },
       },
@@ -192,8 +224,45 @@ describe('image pipeline configuration', () => {
 
     expect(settings).toMatchObject({
       timeZone: 'America/New_York',
-      freshness: {maxAgeMs: 2 * 60 * 1000},
+      freshness: {
+        maxAgeMs: 2 * 60 * 1000,
+        refreshIntervalMinutes: 15,
+        providerDelayMinutes: 10,
+        refreshGraceMinutes: 15,
+        warningUntilMinutes: 180,
+      },
       contentTypeFallback: null,
+    });
+  });
+
+  it('resolves freshness and refresh settings from the provider configuration', () => {
+    expect(resolveImagePipelineConfig(
+      new URL('https://meteocercedilla.com/estacion/heatchillcomp.png'),
+    )).toMatchObject({
+      freshness: {
+        refreshIntervalMinutes: 5,
+        providerDelayMinutes: 0,
+        refreshGraceMinutes: 60,
+        warningUntilMinutes: 720,
+      },
+    });
+    expect(resolveImagePipelineConfig(
+      new URL('https://meteocercedilla.com/webcams/webcamoeste.jpg'),
+    )).toMatchObject({
+      freshness: {
+        refreshGraceMinutes: 60,
+        warningUntilMinutes: 720,
+      },
+    });
+    expect(resolveImagePipelineConfig(
+      new URL('https://etraffic.dgt.es/camarasEtraffic/161042.jpg'),
+    )).toMatchObject({
+      freshness: {
+        refreshIntervalMinutes: 5,
+        providerDelayMinutes: 10,
+        refreshGraceMinutes: 5,
+        warningUntilMinutes: null,
+      },
     });
   });
 

@@ -73,8 +73,6 @@ const webcam: Webcam = {
   name: 'Cámara de prueba',
   providerName: 'Valdesquí',
   providerImage: 'Aparcamiento',
-  refreshInterval: 5,
-  delayTime: 0,
   url: 'https://valdesqui.es/~cam/parkingnew.jpg',
 };
 
