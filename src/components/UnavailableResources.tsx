@@ -2,7 +2,7 @@
 
 import {createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode} from 'react';
 
-export type UnavailableResourceCategory = 'camera' | 'resource';
+export type UnavailableResourceCategory = 'camera' | 'pmv' | 'resource' | 'transport' | 'weather';
 
 export interface UnavailableResource {
   id: string;

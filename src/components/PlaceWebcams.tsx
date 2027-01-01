@@ -1,23 +1,25 @@
 import Section from '@/components/Section';
-import UnavailableItems from '@/components/UnavailableItems';
 import WebcamCard from '@/components/WebcamCard';
+import type {UnavailableItem} from '@/components/UnavailableItems';
 import type {Place} from '@/types/Places';
 
 interface PlaceWebcamsProps {
   place: Place;
 }
 
-export function PlaceWebcamsFallback({place}: PlaceWebcamsProps) {
-  return <UnavailableItems
-    cameras={place.webcams.flatMap((webcam, index) => webcam.unavailableReason ? [{
-      id: webcam.name,
-      card: <WebcamCard
-        webcam={webcam}
-        href={`/carousel?place=${place.name}&index=${index}`}
-        availabilityMode="fixed"
-      />,
-    }] : [])}
-  />;
+export function getUnavailableWebcams(place: Place): UnavailableItem[] {
+  return place.webcams.flatMap((webcam, index) => webcam.unavailableReason ? [{
+    id: webcam.name,
+    card: <WebcamCard
+      webcam={webcam}
+      href={`/carousel?place=${place.name}&index=${index}`}
+      availabilityMode="fixed"
+    />,
+  }] : []);
+}
+
+export function PlaceWebcamsFallback() {
+  return null;
 }
 
 export default function PlaceWebcams({place}: PlaceWebcamsProps) {
@@ -25,18 +27,6 @@ export default function PlaceWebcams({place}: PlaceWebcamsProps) {
     // The carousel opens by position in the full list, so keep the original index.
     .map((webcam, index) => ({webcam, index}))
     .filter(({webcam}) => !webcam.unavailableReason);
-  const unavailable = place.webcams
-    .map((webcam, index) => ({webcam, index}))
-    .filter(({webcam}) => webcam.unavailableReason)
-    .map(({webcam, index}) => ({
-      id: webcam.name,
-      card: <WebcamCard
-        webcam={webcam}
-        href={`/carousel?place=${place.name}&index=${index}`}
-        availabilityMode="fixed"
-      />,
-    }));
-
   return (
     <>
       {webcams.length > 0 && (
@@ -50,7 +40,6 @@ export default function PlaceWebcams({place}: PlaceWebcamsProps) {
           ))}
         </Section>
       )}
-      <UnavailableItems cameras={unavailable}/>
     </>
   );
 }

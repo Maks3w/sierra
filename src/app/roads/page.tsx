@@ -64,7 +64,21 @@ export default async function PmvPage() {
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-2">
           <h1 className="text-2xl font-bold">Carreteras</h1>
-          <UnavailableResourcesSummary additionalCount={panels?.empty.length ?? 0}/>
+          <UnavailableResourcesSummary resources={[
+            ...(panels ? [{
+              category: 'pmv' as const,
+              singularLabel: 'PMV activo',
+              pluralLabel: 'PMV activos',
+              total: panels.active.length + panels.empty.length,
+              unavailableCount: panels.empty.length,
+            }] : []),
+            ...(cameras ? [{
+              category: 'camera' as const,
+              singularLabel: 'cámara activa',
+              pluralLabel: 'cámaras activas',
+              total: cameras.length,
+            }] : []),
+          ]}/>
         </div>
         <p className="text-sm text-gray-300">Consulta realizada a las {formatShortTime(new Date())}</p>
       </div>

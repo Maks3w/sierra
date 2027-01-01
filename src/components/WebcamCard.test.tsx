@@ -105,18 +105,18 @@ describe('WebcamCard', () => {
     );
     fireEvent.click(screen.getByText('Informar fuera de servicio'));
 
-    expect(screen.getByText('1 cámara no disponible')).toBeTruthy();
-    const details = screen.getByText('1 cámara no disponible').closest('details')!;
+    expect(screen.getByText('Recursos no disponibles')).toBeTruthy();
+    const details = screen.getByText('Recursos no disponibles').closest('details')!;
     expect(details.open).toBe(false);
-    fireEvent.click(screen.getByText('1 cámara no disponible'));
+    fireEvent.click(screen.getByText('Recursos no disponibles'));
     expect(screen.getByRole('link', {name: 'Ampliar cámara Cámara de prueba'})).toBeTruthy();
     expect(within(details).queryByText(/Motivo:/)).toBeNull();
 
     act(() => notifyAvailabilityMock(true));
 
-    expect(screen.getByText('1 cámara no disponible')).toBeTruthy();
+    expect(screen.getByText('Recursos no disponibles')).toBeTruthy();
     fireEvent.click(screen.getByText('Publicar captura'));
-    expect(screen.queryByText('1 cámara no disponible')).toBeNull();
+    expect(screen.queryByText('Recursos no disponibles')).toBeNull();
     expect(container.querySelector('div.bg-gray-800')).not.toBeNull();
   });
 
@@ -153,8 +153,8 @@ describe('WebcamCard', () => {
 
     fireEvent.click(screen.getByText('Falló la descarga'));
 
-    expect(screen.getByText('1 cámara no disponible')).toBeTruthy();
-    fireEvent.click(screen.getByText('1 cámara no disponible'));
+    expect(screen.getByText('Recursos no disponibles')).toBeTruthy();
+    fireEvent.click(screen.getByText('Recursos no disponibles'));
     expect(screen.getByRole('link', {name: 'Ampliar cámara Cámara de prueba'})).toBeTruthy();
     expect(screen.getByRole('button', {name: /No disponible/}).className).toContain('bg-rose-700');
     expect(screen.queryByText(/Motivo:/)).toBeNull();

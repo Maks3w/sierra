@@ -248,10 +248,9 @@ describe('PmvPage', () => {
 
     render(await PmvPage());
 
-    const summary = screen.getByText('2 paneles sin mensaje');
-    const group = summary.closest('details')!;
+    const group = screen.getByText('Recursos no disponibles').closest('details')!;
     expect(group.open).toBe(false);
-    expect(screen.getByText('2 recursos no disponibles')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe('0 de 2 PMV activos · 1 de 1 cámara activa');
     const unavailableItems = within(group).getAllByRole('link', {hidden: true});
     expect(unavailableItems.map((item) => item.textContent))
       .toEqual(['PMV - M-601 PK 10.8', 'PMV - M-614 PK 1.25']);
@@ -269,10 +268,11 @@ describe('PmvPage', () => {
     render(await PmvPage());
     fireEvent.click(screen.getByText('Reportar cámara no disponible'));
 
-    expect(screen.getByText('1 recurso no disponible')).toBeTruthy();
-    expect(screen.getByText('1 cámara no disponible')).toBeTruthy();
-    expect(screen.getByText('1 cámara no disponible').closest('details')?.open).toBe(false);
-    fireEvent.click(screen.getByText('1 cámara no disponible'));
+    expect(screen.getByRole('status').textContent).toBe('0 de 1 cámara activa');
+    const unavailableGroup = screen.getByText('Recursos no disponibles').closest('details')!;
+    expect(unavailableGroup.open).toBe(false);
+    fireEvent.click(screen.getByRole('link', {name: '0 de 1 cámara activa'}));
+    expect(unavailableGroup.open).toBe(true);
     expect(screen.getByRole('link', {name: 'Cámara - M-601 PK 12.7'})).toBeTruthy();
     expect(screen.queryByText(/Motivo:/)).toBeNull();
   });

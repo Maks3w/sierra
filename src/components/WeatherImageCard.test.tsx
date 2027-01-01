@@ -1,5 +1,5 @@
 import {createElement, type ImgHTMLAttributes} from 'react';
-import {fireEvent, render, screen} from '@testing-library/react';
+import {fireEvent, render, screen, within} from '@testing-library/react';
 import {beforeEach, expect, it, vi} from 'vitest';
 import WeatherImageCard, {WeatherImageCardFallback} from './WeatherImageCard';
 import UnavailableItems from './UnavailableItems';
@@ -78,6 +78,37 @@ it('keeps a frozen image visible but marks it stale', async () => {
   expect(screen.getByRole('button', {name: /Antigua/})).toBeTruthy();
   fireEvent.click(screen.getByRole('button', {name: /Antigua/}));
   expect(screen.getByText('Hace 121 min')).toBeTruthy();
+});
+
+it('adds a weather report that has exceeded its grace period to the unavailable section', async () => {
+  vi.mocked(getWeatherImageFreshness).mockResolvedValue({
+    status: 'warning',
+    ageMinutes: 120,
+    capturedAt: 1_798_742_400_000 - 120 * 60_000,
+    captureSource: 'ocr',
+    classification: 'assessed',
+    uncertaintyReason: null,
+    ocrReading: '31/12/2026 15:00:00',
+    ocrTime: null,
+    checkedAt: 1_798_742_400_000,
+    refreshIntervalMinutes: 5,
+    providerDelayMinutes: 0,
+    refreshGraceMinutes: 60,
+    freshUntilMinutes: 64,
+    hideAfterMinutes: 721,
+  });
+
+  const card = await WeatherImageCard({weather, placeName: 'Cotos'});
+  render(
+    <UnavailableResourcesProvider>
+      <UnavailableItems/>
+      {card}
+    </UnavailableResourcesProvider>,
+  );
+
+  const unavailableSummary = await screen.findByText('Recursos no disponibles');
+  const unavailableGroup = unavailableSummary.closest('details')!;
+  expect(within(unavailableGroup).getByRole('img', {name: 'Temperatura'})).toBeTruthy();
 });
 
 it('keeps the image visible when its age cannot be determined', async () => {
@@ -217,13 +248,13 @@ it('shows a failed weather image as a card in the collapsed unavailable section 
   fireEvent.error(image);
 
   expect(cardElement.isConnected).toBe(false);
-  expect(screen.getByText('1 recurso no disponible')).toBeTruthy();
-  expect(screen.getByText('1 recurso no disponible').closest('details')?.open).toBe(false);
-  fireEvent.click(screen.getByText('1 recurso no disponible'));
+  expect(screen.getByText('Recursos no disponibles')).toBeTruthy();
+  expect(screen.getByText('Recursos no disponibles').closest('details')?.open).toBe(false);
+  fireEvent.click(screen.getByText('Recursos no disponibles'));
   expect(screen.getByRole('img', {name: 'Temperatura'})).toBeTruthy();
   expect(screen.queryByText(/Motivo:/)).toBeNull();
 
   fireEvent.load(screen.getByRole('img', {name: 'Temperatura'}));
 
-  expect(screen.queryByText('1 recurso no disponible')).toBeNull();
+  expect(screen.queryByText('Recursos no disponibles')).toBeNull();
 });

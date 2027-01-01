@@ -197,7 +197,7 @@ describe('WebcamCard and WebcamImage integration', () => {
       fireEvent.load(container.querySelector('img')!);
       await flushPromises();
     });
-    const summary = screen.getByText('1 cámara no disponible');
+    const summary = screen.getByText('Recursos no disponibles');
     const unavailable = summary.closest('details')!;
     expect(unavailable.open).toBe(false);
     expect(unavailable.querySelector('div.bg-gray-800')).not.toBeNull();
@@ -217,7 +217,7 @@ describe('WebcamCard and WebcamImage integration', () => {
       fireEvent.load(container.querySelector('img')!);
       await flushPromises();
     });
-    expect(screen.getByText('1 cámara no disponible')).toBeTruthy();
+    expect(screen.getByText('Recursos no disponibles')).toBeTruthy();
 
     await act(async () => {
       vi.advanceTimersByTime(5 * 60_000);

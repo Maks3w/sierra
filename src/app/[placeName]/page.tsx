@@ -1,4 +1,4 @@
-import PlaceWebcams, {PlaceWebcamsFallback} from '@/components/PlaceWebcams';
+import PlaceWebcams, {getUnavailableWebcams, PlaceWebcamsFallback} from '@/components/PlaceWebcams';
 import InfonieveWidget from '@/components/InfonieveWidget';
 import places from '@/config/imagePipelineConfig';
 import AemetWidget from "@/components/AemetWidget";
@@ -9,6 +9,7 @@ import {Suspense} from "react";
 import Section from "@/components/Section";
 import CardTitle from "@/components/CardTitle";
 import AutoRefresh from '@/components/AutoRefresh';
+import UnavailableItems from '@/components/UnavailableItems';
 import {PublicTransportDirection, PublicTransportType} from "@/types/Places";
 import {UnavailableResourcesProvider} from '@/components/UnavailableResources';
 import UnavailableResourcesSummary from '@/components/UnavailableResourcesSummary';
@@ -59,7 +60,27 @@ export default async function Home({params}: {
       <div className="mb-4 flex flex-wrap items-baseline gap-x-3 gap-y-2">
         <h1 className="text-2xl font-bold">{selectedPlace.name}</h1>
         <UnavailableResourcesSummary
-          additionalCount={selectedPlace.webcams.filter(({unavailableReason}) => unavailableReason).length}
+          resources={[
+            {
+              category: 'camera',
+              singularLabel: 'cámara activa',
+              pluralLabel: 'cámaras activas',
+              total: selectedPlace.webcams.length,
+              unavailableCount: selectedPlace.webcams.filter(({unavailableReason}) => unavailableReason).length,
+            },
+            {
+              category: 'weather',
+              singularLabel: 'reporte meteorológico activo',
+              pluralLabel: 'reportes meteorológicos activos',
+              total: imageWeatherSources.length,
+            },
+            {
+              category: 'transport',
+              singularLabel: 'tarjeta de transporte activa',
+              pluralLabel: 'tarjetas de transporte activas',
+              total: publicTransport.length,
+            },
+          ]}
         />
       </div>
       <Suspense fallback={<PlaceWebcamsFallback place={selectedPlace}/>}>
@@ -112,12 +133,17 @@ export default async function Home({params}: {
             </CardTitle>
             <div className="aspect-w-16 aspect-h-9 relative p-4 text-left">
               <Suspense fallback={<p role="status">Cargando horarios…</p>}>
-                <StopTimes stopId={transport.id}/>
+                <StopTimes
+                  stopId={transport.id}
+                  title={`${getTransportTypeLabel(transport.type)} · ${getTransportDirectionLabel(transport.direction)} · Parada ${transport.id}`}
+                  titleCategory={transport.type === PublicTransportType.BUS ? 'bus' : 'train'}
+                />
               </Suspense>
             </div>
           </div>
         ))}
       </Section>}
+      <UnavailableItems cameras={getUnavailableWebcams(selectedPlace)}/>
     </div>
   );
 

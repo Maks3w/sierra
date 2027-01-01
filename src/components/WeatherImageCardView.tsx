@@ -19,7 +19,25 @@ interface WeatherImageCardViewProps {
 
 export default function WeatherImageCardView({weather, placeName, imageUrl, isProxy = false, freshness}: WeatherImageCardViewProps) {
   const [unavailable, setUnavailable] = useState(false);
+  const [elapsedState, setElapsedState] = useState({checkedAt: freshness?.checkedAt, minutes: 0});
+  const checkedAt = freshness?.checkedAt;
   const scheduledNextAttemptAt = useNextRefreshAt();
+  useEffect(() => {
+    if (checkedAt === undefined) return;
+
+    const interval = setInterval(() => setElapsedState((current) => ({
+      checkedAt,
+      minutes: (current.checkedAt === checkedAt ? current.minutes : 0) + 1,
+    })), 60_000);
+    return () => clearInterval(interval);
+  }, [checkedAt]);
+  const elapsedMinutes = elapsedState.checkedAt === checkedAt ? elapsedState.minutes : 0;
+  const currentAgeMinutes = freshness?.ageMinutes === null || freshness?.ageMinutes === undefined
+    ? null
+    : freshness.ageMinutes + elapsedMinutes;
+  const graceExpired = currentAgeMinutes !== null
+    && freshness !== undefined
+    && currentAgeMinutes > freshness.freshUntilMinutes;
   const nextAttemptAt = freshness
     ? scheduledNextAttemptAt ?? freshness.checkedAt + freshness.refreshIntervalMinutes * 60_000
     : undefined;
@@ -33,7 +51,7 @@ export default function WeatherImageCardView({weather, placeName, imageUrl, isPr
   const reportUnavailable = useUnavailableResource(
     `${placeName}:${weather.type}:${weather.value}`,
     weather.type,
-    'resource',
+    'weather',
   );
   const handleLoad = useCallback(() => {
     setUnavailable(false);
@@ -107,10 +125,12 @@ export default function WeatherImageCardView({weather, placeName, imageUrl, isPr
 
   useEffect(() => {
     reportUnavailable(
-      unavailable ? `El navegador no pudo descargar o interpretar la imagen de ${weather.type}.` : null,
+      unavailable
+        ? `El navegador no pudo descargar o interpretar la imagen de ${weather.type}.`
+        : graceExpired ? `El reporte meteorológico de ${weather.type} ha excedido el tiempo de gracia.` : null,
       card,
     );
-  }, [card, reportUnavailable, unavailable, weather.type]);
+  }, [card, graceExpired, reportUnavailable, unavailable, weather.type]);
 
   return unavailable ? null : card;
 }
