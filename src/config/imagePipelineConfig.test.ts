@@ -219,6 +219,47 @@ describe('image pipeline configuration', () => {
     expect(resolveImagePipelineConfig(new URL('https://unregistered.example/image.jpg'))).toBeNull();
   });
 
+  it('opts only DGT and Valdesqui into parallel direct camera loading', () => {
+    const dgtUrl = 'https://etraffic.dgt.es/camarasEtraffic/1016.jpg';
+    expect(resolveImagePipelineConfig(
+      new URL(dgtUrl),
+    )).toMatchObject({parallelDirect: true, proxy: false});
+    expect(resolveImagePipelineConfig(
+      new URL('https://valdesqui.es/~cam/parkingnew.jpg'),
+    )).toMatchObject({parallelDirect: true, proxy: false});
+    expect(resolveImagePipelineConfig(
+      new URL('https://meteocercedilla.com/webcams/webcamoeste.jpg'),
+    )).toMatchObject({parallelDirect: false, proxy: true});
+
+    const providersWithoutOptIn = {
+      ...imageProviders,
+      dgt: {...imageProviders.dgt, parallelDirect: false},
+    };
+    expect(resolveImagePipelineConfig(new URL(dgtUrl), providersWithoutOptIn))
+      .toMatchObject({parallelDirect: false, proxy: false});
+
+    const headeredUrl = 'https://etraffic.dgt.es/camarasEtraffic/with-header.jpg';
+    const headeredResources = {
+      ...imageResources,
+      'dgt.headered-test': {
+        url: headeredUrl,
+        providerId: 'dgt',
+        ocrProfileId: 'camera',
+        headers: {Referer: 'https://etraffic.dgt.es/'},
+      },
+    };
+    expect(resolveImagePipelineConfig(
+      new URL(headeredUrl),
+      imageProviders,
+      headeredResources,
+      dynamicImageResources,
+    )).toMatchObject({
+      parallelDirect: false,
+      proxy: false,
+      headers: {Referer: 'https://etraffic.dgt.es/'},
+    });
+  });
+
   it('rejects invalid unavailable image hashes', () => {
     expect(() => validateImagePipelineConfig(
       {

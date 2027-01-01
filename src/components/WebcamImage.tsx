@@ -17,18 +17,25 @@ interface WebcamImageProps {
   verifyTimestamp?: boolean,
 }
 
+interface PendingCameraSnapshot {
+  imageUrl: string;
+  image: Blob | null;
+  lastModified: string | null;
+  attemptId: number;
+  mode: 'direct' | 'proxy';
+  imageLoaded: boolean;
+  verificationComplete: boolean;
+  verificationInfo: CameraTimestampInfo | null;
+  verificationError: string | null;
+}
+
 const WebcamImage = ({webcam, className, onSnapshot, onRefreshAttempt, onNextAttemptAt, onAvailabilityChange, verifyTimestamp = Boolean(onSnapshot)}: WebcamImageProps) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const imageUrlRef = useRef<string | null>(null);
   const previousImageUrlRef = useRef<string | null>(null);
-  const pendingSnapshotRef = useRef<{
-    imageUrl: string;
-    image: Blob;
-    lastModified: string | null;
-    attemptId: number;
-  } | null>(null);
+  const pendingSnapshotRef = useRef<PendingCameraSnapshot | null>(null);
   const requestInFlight = useRef(false);
   const requestController = useRef<AbortController | null>(null);
   const verificationController = useRef<AbortController | null>(null);
@@ -44,6 +51,7 @@ const WebcamImage = ({webcam, className, onSnapshot, onRefreshAttempt, onNextAtt
   const {url} = webcam;
   const pipelineConfig = resolveImagePipelineConfig(new URL(url));
   if (!pipelineConfig) throw new Error(`Unknown image configuration: ${url}`);
+  const usesParallelDirectLoading = pipelineConfig.parallelDirect && !pipelineConfig.proxy;
   const refreshIntervalMinutes = pipelineConfig.freshness.refreshIntervalMinutes;
 
   useEffect(() => {
@@ -75,6 +83,92 @@ const WebcamImage = ({webcam, className, onSnapshot, onRefreshAttempt, onNextAtt
     });
   }, [publishRefreshAttempt]);
 
+  const completeTimestampVerification = useCallback((
+    loadedImageUrl: string,
+    attemptId: number,
+    info: CameraTimestampInfo | null,
+    error: string | null,
+  ) => {
+    if (loadedImageUrl !== imageUrlRef.current) return;
+    if (error) {
+      console.error(`Failed to verify camera snapshot: ${url}`, error);
+      onSnapshotRef.current?.(null, false);
+      finishRefreshAttempt(attemptId, 'error', error);
+      return;
+    }
+
+    onSnapshotRef.current?.(info, false);
+    if (info?.outOfService) {
+      finishRefreshAttempt(attemptId, 'out-of-service');
+    } else if (
+      info?.classification === 'assessed' &&
+      info.timestamp !== null &&
+      Number.isFinite(info.timestamp)
+    ) {
+      const previousTimestamp = lastVerifiedTimestampRef.current;
+      let result: CameraRefreshAttemptResult;
+      if (previousTimestamp === null) {
+        result = 'checked';
+        lastVerifiedTimestampRef.current = info.timestamp;
+      } else if (info.timestamp > previousTimestamp) {
+        result = 'newer';
+        lastVerifiedTimestampRef.current = info.timestamp;
+      } else if (info.timestamp === previousTimestamp) {
+        result = 'unchanged';
+      } else {
+        result = 'older';
+      }
+      finishRefreshAttempt(attemptId, result);
+    } else {
+      finishRefreshAttempt(attemptId, 'unverified');
+    }
+  }, [finishRefreshAttempt, url]);
+
+  const loadProxySnapshot = useCallback(async (
+    attemptId: number,
+    controller: AbortController,
+  ) => {
+    const params = new URLSearchParams({url, refresh: String(Date.now())});
+    try {
+      const response = await fetch(`/cameraSnapshot?${params}`, {
+        cache: 'no-store',
+        signal: controller.signal,
+      });
+      if (!response.ok) throw new Error(`el servidor respondió con HTTP ${response.status}`);
+
+      const image = await response.blob();
+      if (controller.signal.aborted || activeAttemptRef.current?.id !== attemptId) return;
+      onAvailabilityChangeRef.current?.(true);
+      const nextImageUrl = URL.createObjectURL(image);
+      previousImageUrlRef.current = imageUrlRef.current;
+      imageUrlRef.current = nextImageUrl;
+      pendingSnapshotRef.current = {
+        imageUrl: nextImageUrl,
+        image,
+        lastModified: response.headers.get('x-camera-last-modified'),
+        attemptId,
+        mode: 'proxy',
+        imageLoaded: false,
+        verificationComplete: false,
+        verificationInfo: null,
+        verificationError: null,
+      };
+      setImageUrl(nextImageUrl);
+    } catch (caught) {
+      if (controller.signal.aborted || activeAttemptRef.current?.id !== attemptId) return;
+      const errorMessage = caught instanceof Error ? caught.message : 'Error desconocido.';
+      console.error(`Failed to load camera snapshot: ${url}`, caught);
+      onAvailabilityChangeRef.current?.(false, caught instanceof Error
+        ? `No se pudo descargar la imagen: ${caught.message}`
+        : 'No se pudo descargar la imagen de la cámara.');
+      finishRefreshAttempt(attemptId, 'error', errorMessage);
+      setError(true);
+      setLoading(false);
+      pendingSnapshotRef.current = null;
+      onSnapshotRef.current?.(null, false);
+    }
+  }, [finishRefreshAttempt, url]);
+
   const refreshHandler = useCallback(async (scheduledAt: number) => {
     if (requestInFlight.current) return;
 
@@ -98,46 +192,76 @@ const WebcamImage = ({webcam, className, onSnapshot, onRefreshAttempt, onNextAtt
     onSnapshotRef.current?.(null, true);
 
     try {
-      const params = new URLSearchParams({url, refresh: String(Date.now())});
-      const response = await fetch(`/cameraSnapshot?${params}`, {
-        cache: 'no-store',
-        signal: controller.signal,
-      });
-      if (!response.ok) throw new Error(`el servidor respondió con HTTP ${response.status}`);
+      if (usesParallelDirectLoading) {
+        const directImageUrl = new URL(url);
+        directImageUrl.searchParams.set('t', String(Date.now()));
+        const nextImageUrl = directImageUrl.toString();
+        const shouldVerify = verifyTimestampRef.current && Boolean(onSnapshotRef.current);
+        const directSnapshot: PendingCameraSnapshot = {
+          imageUrl: nextImageUrl,
+          image: null,
+          lastModified: null,
+          attemptId,
+          mode: 'direct',
+          imageLoaded: false,
+          verificationComplete: !shouldVerify,
+          verificationInfo: null,
+          verificationError: null,
+        };
+        previousImageUrlRef.current = imageUrlRef.current;
+        imageUrlRef.current = nextImageUrl;
+        pendingSnapshotRef.current = directSnapshot;
+        setImageUrl(nextImageUrl);
 
-      const image = await response.blob();
-      if (controller.signal.aborted) return;
-      onAvailabilityChangeRef.current?.(true);
-      const nextImageUrl = URL.createObjectURL(image);
-      previousImageUrlRef.current = imageUrlRef.current;
-      imageUrlRef.current = nextImageUrl;
-      pendingSnapshotRef.current = {
-        imageUrl: nextImageUrl,
-        image,
-        lastModified: response.headers.get('x-camera-last-modified'),
-        attemptId,
-      };
-      setImageUrl(nextImageUrl);
-    } catch (caught) {
-      if (!controller.signal.aborted) {
-        const errorMessage = caught instanceof Error ? caught.message : 'Error desconocido.';
-        console.error(`Failed to load camera snapshot: ${url}`, caught);
-        onAvailabilityChangeRef.current?.(false, caught instanceof Error
-          ? `No se pudo descargar la imagen: ${caught.message}`
-          : 'No se pudo descargar la imagen de la cámara.');
-        finishRefreshAttempt(attemptId, 'error', errorMessage);
-        setError(true);
-        setLoading(false);
-        pendingSnapshotRef.current = null;
-        onSnapshotRef.current?.(null, false);
+        if (shouldVerify) {
+          const verification = new AbortController();
+          verificationController.current = verification;
+          const params = new URLSearchParams({url});
+          void fetch(`/cameraTimestamp?${params}`, {
+            method: 'POST',
+            cache: 'no-store',
+            signal: verification.signal,
+          }).then(async (response) => {
+            if (!response.ok) throw new Error(`Camera verification returned HTTP ${response.status}`);
+            return response.json() as Promise<CameraTimestampInfo | null>;
+          }).then((info) => {
+            if (verification.signal.aborted || pendingSnapshotRef.current !== directSnapshot) return;
+            directSnapshot.verificationInfo = info;
+            directSnapshot.verificationComplete = true;
+            if (directSnapshot.imageLoaded) {
+              pendingSnapshotRef.current = null;
+              completeTimestampVerification(nextImageUrl, attemptId, info, null);
+            }
+          }).catch((caught: unknown) => {
+            if (verification.signal.aborted || pendingSnapshotRef.current !== directSnapshot) return;
+            directSnapshot.verificationError = caught instanceof Error
+              ? caught.message
+              : 'No se pudo verificar la fecha de captura.';
+            directSnapshot.verificationComplete = true;
+            if (directSnapshot.imageLoaded) {
+              pendingSnapshotRef.current = null;
+              completeTimestampVerification(
+                nextImageUrl,
+                attemptId,
+                null,
+                directSnapshot.verificationError,
+              );
+            }
+          }).finally(() => {
+            if (verificationController.current === verification) verificationController.current = null;
+          });
+        }
+        return;
       }
+
+      await loadProxySnapshot(attemptId, controller);
     } finally {
       if (requestController.current === controller) {
         requestController.current = null;
         requestInFlight.current = false;
       }
     }
-  }, [finishRefreshAttempt, publishRefreshAttempt, url]);
+  }, [completeTimestampVerification, loadProxySnapshot, publishRefreshAttempt, url, usesParallelDirectLoading]);
 
   const handleImageLoad = (loadedImageUrl: string) => {
     if (loadedImageUrl !== imageUrlRef.current) return;
@@ -151,8 +275,22 @@ const WebcamImage = ({webcam, className, onSnapshot, onRefreshAttempt, onNextAtt
     }
     const pendingSnapshot = pendingSnapshotRef.current;
     if (pendingSnapshot?.imageUrl === loadedImageUrl) {
+      pendingSnapshot.imageLoaded = true;
+      if (pendingSnapshot.mode === 'direct') {
+        if (pendingSnapshot.verificationComplete) {
+          pendingSnapshotRef.current = null;
+          completeTimestampVerification(
+            loadedImageUrl,
+            pendingSnapshot.attemptId,
+            pendingSnapshot.verificationInfo,
+            pendingSnapshot.verificationError,
+          );
+        }
+        return;
+      }
+
       pendingSnapshotRef.current = null;
-      if (verifyTimestampRef.current && onSnapshotRef.current) {
+      if (verifyTimestampRef.current && onSnapshotRef.current && pendingSnapshot.image) {
         const controller = new AbortController();
         verificationController.current?.abort();
         verificationController.current = controller;
@@ -172,46 +310,20 @@ const WebcamImage = ({webcam, className, onSnapshot, onRefreshAttempt, onNextAtt
           return response.json() as Promise<CameraTimestampInfo | null>;
         }).then((info) => {
           if (controller.signal.aborted || loadedImageUrl !== imageUrlRef.current) return;
-          onSnapshotRef.current?.(info, false);
-          if (info?.outOfService) {
-            finishRefreshAttempt(pendingSnapshot.attemptId, 'out-of-service');
-          } else if (
-            info?.classification === 'assessed' &&
-            info.timestamp !== null &&
-            Number.isFinite(info.timestamp)
-          ) {
-            const previousTimestamp = lastVerifiedTimestampRef.current;
-            let result: CameraRefreshAttemptResult;
-            if (previousTimestamp === null) {
-              result = 'checked';
-              lastVerifiedTimestampRef.current = info.timestamp;
-            } else if (info.timestamp > previousTimestamp) {
-              result = 'newer';
-              lastVerifiedTimestampRef.current = info.timestamp;
-            } else if (info.timestamp === previousTimestamp) {
-              result = 'unchanged';
-            } else {
-              result = 'older';
-            }
-            finishRefreshAttempt(pendingSnapshot.attemptId, result);
-          } else {
-            finishRefreshAttempt(pendingSnapshot.attemptId, 'unverified');
-          }
+          completeTimestampVerification(loadedImageUrl, pendingSnapshot.attemptId, info, null);
         }).catch((caught: unknown) => {
           if (controller.signal.aborted || loadedImageUrl !== imageUrlRef.current) return;
-          console.error(`Failed to verify camera snapshot: ${url}`, caught);
-          onSnapshotRef.current?.(null, false);
-          finishRefreshAttempt(
+          completeTimestampVerification(
+            loadedImageUrl,
             pendingSnapshot.attemptId,
-            'error',
+            null,
             caught instanceof Error ? caught.message : 'No se pudo verificar la fecha de captura.',
           );
         }).finally(() => {
           if (verificationController.current === controller) verificationController.current = null;
         });
       } else {
-        onSnapshotRef.current?.(null, false);
-        finishRefreshAttempt(pendingSnapshot.attemptId, 'unverified');
+        completeTimestampVerification(loadedImageUrl, pendingSnapshot.attemptId, null, null);
       }
     }
   };
@@ -219,10 +331,30 @@ const WebcamImage = ({webcam, className, onSnapshot, onRefreshAttempt, onNextAtt
   const handleImageError = (failedImageUrl: string) => {
     if (failedImageUrl !== imageUrlRef.current) return;
 
+    const pendingSnapshot = pendingSnapshotRef.current;
+    if (pendingSnapshot?.imageUrl === failedImageUrl && pendingSnapshot.mode === 'direct') {
+      pendingSnapshotRef.current = null;
+      verificationController.current?.abort();
+      verificationController.current = null;
+      setLoading(true);
+      setError(false);
+      requestController.current?.abort();
+      const controller = new AbortController();
+      requestController.current = controller;
+      requestInFlight.current = true;
+      void loadProxySnapshot(pendingSnapshot.attemptId, controller).finally(() => {
+        if (requestController.current === controller) {
+          requestController.current = null;
+          requestInFlight.current = false;
+        }
+      });
+      return;
+    }
+
     setLoading(false);
     setError(true);
-    if (pendingSnapshotRef.current?.imageUrl === failedImageUrl) {
-      finishRefreshAttempt(pendingSnapshotRef.current.attemptId, 'error', 'El navegador no pudo interpretar la imagen recibida.');
+    if (pendingSnapshot?.imageUrl === failedImageUrl) {
+      finishRefreshAttempt(pendingSnapshot.attemptId, 'error', 'El navegador no pudo interpretar la imagen recibida.');
     }
     onAvailabilityChangeRef.current?.(false, 'El navegador no pudo interpretar la imagen recibida.');
     pendingSnapshotRef.current = null;

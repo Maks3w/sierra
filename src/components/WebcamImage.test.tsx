@@ -8,9 +8,16 @@ import type {CameraRefreshAttempt} from '@/types/Places';
 
 const mockWebcam: Webcam = {
   name: 'Test Webcam',
-  url: 'https://etraffic.dgt.es/camarasEtraffic/1016.jpg',
+  url: 'https://meteocercedilla.com/webcams/webcamoeste.jpg',
   providerName: 'Test Provider',
   providerImage: 'My image',
+};
+
+const mockDirectWebcam: Webcam = {
+  name: 'Test Direct Webcam',
+  url: 'https://etraffic.dgt.es/camarasEtraffic/1016.jpg',
+  providerName: 'DGT',
+  providerImage: 'Direct camera',
 };
 
 const mockWebcamWithProxy: Webcam = {
@@ -102,6 +109,198 @@ describe('WebcamImage', () => {
     expect(screen.getByTestId('webcam_image-loader')).toBeTruthy();
     expect(screen.queryByRole('img')).toBeNull();
     expect(container.firstChild).toMatchSnapshot();
+  });
+
+  it('loads opted-in webcams directly while timestamp analysis runs in parallel', async () => {
+    const onSnapshot = vi.fn();
+    const onAvailabilityChange = vi.fn();
+    const onRefreshAttempt = vi.fn();
+    let resolveAnalysis!: (response: Response) => void;
+    const analysisResponse = new Promise<Response>((resolve) => {
+      resolveAnalysis = resolve;
+    });
+    vi.mocked(fetch).mockImplementation((input: RequestInfo | URL) => (
+      String(input).startsWith('/cameraTimestamp?')
+        ? analysisResponse
+        : Promise.reject(new Error(`Unexpected request: ${String(input)}`))
+    ));
+
+    await renderWithInitialRefresh(
+      mockDirectWebcam,
+      onSnapshot,
+      onAvailabilityChange,
+      onRefreshAttempt,
+    );
+
+    const image = screen.getByRole('img');
+    const imageUrl = new URL(image.getAttribute('src')!);
+    expect(imageUrl.origin + imageUrl.pathname).toBe(mockDirectWebcam.url);
+    expect(imageUrl.searchParams.has('t')).toBe(true);
+    expect(vi.mocked(fetch)).toHaveBeenCalledWith(
+      expect.stringContaining('/cameraTimestamp?url='),
+      expect.objectContaining({method: 'POST', cache: 'no-store'}),
+    );
+    expect(vi.mocked(fetch).mock.calls.some(([input]) => (
+      String(input).startsWith('/cameraSnapshot?')
+    ))).toBe(false);
+    expect(onSnapshot).toHaveBeenLastCalledWith(null, true);
+
+    await act(async () => {
+      fireEvent.load(image);
+    });
+    expect(onAvailabilityChange).toHaveBeenLastCalledWith(true);
+    expect(onSnapshot).toHaveBeenLastCalledWith(null, true);
+
+    resolveAnalysis({
+      ok: true,
+      json: async () => ({
+        timestamp: 1672531200000,
+        source: 'ocr',
+        classification: 'assessed',
+        uncertaintyReason: null,
+        ocrReading: '01/01/2023 00:00:00',
+      }),
+    } as Response);
+    await act(async () => {
+      await analysisResponse;
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(onSnapshot).toHaveBeenLastCalledWith(
+      expect.objectContaining({timestamp: 1672531200000, source: 'ocr'}),
+      false,
+    );
+    expect(onRefreshAttempt).toHaveBeenLastCalledWith(expect.objectContaining({result: 'checked'}));
+  });
+
+  it('falls back to the snapshot and Blob verification when a direct image fails', async () => {
+    const onSnapshot = vi.fn();
+    let snapshotVerificationCount = 0;
+    vi.mocked(fetch).mockImplementation((input: RequestInfo | URL, options?: RequestInit) => {
+      const requestUrl = String(input);
+      if (requestUrl.startsWith('/cameraTimestamp?')) {
+        return new Promise<Response>((_resolve, reject) => {
+          options?.signal?.addEventListener('abort', () => {
+            reject(new DOMException('Aborted', 'AbortError'));
+          }, {once: true});
+        });
+      }
+      if (options?.method === 'POST') {
+        snapshotVerificationCount += 1;
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({
+            timestamp: 1672531200000,
+            source: 'ocr',
+            classification: 'assessed',
+            uncertaintyReason: null,
+            ocrReading: '01/01/2023 00:00:00',
+          }),
+        } as Response);
+      }
+      return Promise.resolve({
+        ok: true,
+        headers: new Headers({'x-camera-last-modified': 'Wed, 31 Dec 2026 15:20:00 GMT'}),
+        blob: async () => new Blob(['proxy camera image'], {type: 'image/jpeg'}),
+      } as Response);
+    });
+
+    await renderWithInitialRefresh(mockDirectWebcam, onSnapshot);
+    const directImage = screen.getByRole('img');
+    await act(async () => {
+      fireEvent.error(directImage);
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    const fallbackImage = screen.getByRole('img');
+    expect(fallbackImage.getAttribute('src')).toMatch(/^blob:camera-snapshot-/);
+    expect(vi.mocked(fetch)).toHaveBeenCalledWith(
+      expect.stringContaining('/cameraSnapshot?url='),
+      expect.objectContaining({cache: 'no-store'}),
+    );
+
+    await act(async () => {
+      fireEvent.load(fallbackImage);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(snapshotVerificationCount).toBe(1);
+    expect(vi.mocked(fetch)).toHaveBeenCalledWith(
+      expect.stringContaining('/cameraSnapshot?url='),
+      expect.objectContaining({method: 'POST', body: expect.any(Blob)}),
+    );
+    const snapshotVerification = vi.mocked(fetch).mock.calls.find(([input, options]) => (
+      String(input).startsWith('/cameraSnapshot?') && options?.method === 'POST'
+    ));
+    expect(new Headers(snapshotVerification?.[1]?.headers).get('x-camera-last-modified'))
+      .toBe('Wed, 31 Dec 2026 15:20:00 GMT');
+    expect(onSnapshot).toHaveBeenLastCalledWith(
+      expect.objectContaining({timestamp: 1672531200000}),
+      false,
+    );
+  });
+
+  it('ignores a direct analysis response after a newer refresh aborts it', async () => {
+    const onSnapshot = vi.fn();
+    const resolveAnalysis: ((response: Response) => void)[] = [];
+    vi.mocked(fetch).mockImplementation((input: RequestInfo | URL) => (
+      String(input).startsWith('/cameraTimestamp?')
+        ? new Promise<Response>((resolve) => resolveAnalysis.push(resolve))
+        : Promise.reject(new Error(`Unexpected request: ${String(input)}`))
+    ));
+
+    await renderWithInitialRefresh(mockDirectWebcam, onSnapshot);
+    const firstRequestSignal = vi.mocked(fetch).mock.calls[0][1]?.signal as AbortSignal;
+    const firstImageUrl = screen.getByRole('img').getAttribute('src');
+
+    await act(async () => {
+      vi.advanceTimersByTime(5 * 60_000);
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    const currentImage = screen.getByRole('img');
+    expect(currentImage.getAttribute('src')).not.toBe(firstImageUrl);
+    expect(firstRequestSignal.aborted).toBe(true);
+    expect(resolveAnalysis).toHaveLength(2);
+
+    await act(async () => {
+      fireEvent.load(currentImage);
+      resolveAnalysis[0]({
+        ok: true,
+        json: async () => ({timestamp: 1672531200000, source: 'ocr'}),
+      } as Response);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(onSnapshot).not.toHaveBeenCalledWith(
+      expect.objectContaining({timestamp: 1672531200000}),
+      false,
+    );
+
+    resolveAnalysis[1]({
+      ok: true,
+      json: async () => ({
+        timestamp: 1672531260000,
+        source: 'ocr',
+        classification: 'assessed',
+        uncertaintyReason: null,
+        ocrReading: '01/01/2023 00:01:00',
+      }),
+    } as Response);
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(onSnapshot).toHaveBeenLastCalledWith(
+      expect.objectContaining({timestamp: 1672531260000}),
+      false,
+    );
   });
 
   it('does not restart the refresh timer when callback identities change', async () => {
@@ -399,7 +598,7 @@ describe('WebcamImage', () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
-  it('requests a camera snapshot for direct camera URLs', async () => {
+  it('uses the snapshot endpoint for providers not opted into parallel direct loading', async () => {
     await renderWithInitialRefresh(mockWebcam);
 
     const [requestUrl, options] = vi.mocked(fetch).mock.calls[0];

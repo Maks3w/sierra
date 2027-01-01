@@ -2,11 +2,38 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {createHash} from 'node:crypto';
 import {imageProviders} from '@/config/imagePipelineConfig';
 
-const {createWorkerMock, recognizeMock, sharpMock} = vi.hoisted(() => ({
-  createWorkerMock: vi.fn(),
-  recognizeMock: vi.fn(),
-  sharpMock: vi.fn(),
-}));
+const {
+  createWorkerMock,
+  getCacheMock,
+  recognizeMock,
+  runtimeCacheEntries,
+  runtimeCacheGetMock,
+  runtimeCacheSetMock,
+  sharpMock,
+} = vi.hoisted(() => {
+  const runtimeCacheEntries = new Map<string, unknown>();
+  const runtimeCacheGetMock = vi.fn(async (key: string) => runtimeCacheEntries.get(key) ?? null);
+  const runtimeCacheSetMock = vi.fn(async (
+    key: string,
+    value: unknown,
+    _options?: {name?: string; tags?: string[]; ttl?: number},
+  ) => {
+    runtimeCacheEntries.set(key, value);
+  });
+  const getCacheMock = vi.fn(() => ({get: runtimeCacheGetMock, set: runtimeCacheSetMock}));
+
+  return {
+    createWorkerMock: vi.fn(),
+    getCacheMock,
+    recognizeMock: vi.fn(),
+    runtimeCacheEntries,
+    runtimeCacheGetMock,
+    runtimeCacheSetMock,
+    sharpMock: vi.fn(),
+  };
+});
+
+vi.mock('@vercel/functions', () => ({getCache: getCacheMock}));
 
 vi.mock('sharp', () => ({default: sharpMock}));
 vi.mock('tesseract.js', () => ({
@@ -43,6 +70,11 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date('2026-12-31T15:30:00.000Z'));
   vi.clearAllMocks();
+  vi.stubEnv('VERCEL', '0');
+  runtimeCacheEntries.clear();
+  runtimeCacheGetMock.mockReset().mockResolvedValue(null);
+  runtimeCacheSetMock.mockReset().mockResolvedValue(undefined);
+  getCacheMock.mockReset().mockReturnValue({get: runtimeCacheGetMock, set: runtimeCacheSetMock});
   pipeline.metadata.mockResolvedValue({width: 200, height: 100});
   pipeline.extract.mockReturnValue(pipeline);
   pipeline.resize.mockReturnValue(pipeline);
@@ -60,6 +92,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 describe('camera timestamps for exact image bytes', () => {
@@ -434,19 +467,144 @@ describe('camera timestamps for exact image bytes', () => {
     expect(ageMinutes).toBeNull();
   });
 
-  it('reuses OCR only when the image hash is identical', async () => {
-    const url = dgtUrl('92001');
+  it('reuses OCR for the same bytes and profile but misses when bytes or profile change', async () => {
     const firstImage = Buffer.from('first image');
 
-    const firstResult = await getCameraTimestampInfoForImage(url, firstImage);
+    const firstResult = await getCameraTimestampInfoForImage(dgtUrl('92001'), firstImage);
     const firstRecognitionCount = recognizeMock.mock.calls.length;
-    const repeatedResult = await getCameraTimestampInfoForImage(url, firstImage);
+    const repeatedResult = await getCameraTimestampInfoForImage(dgtUrl('92042'), firstImage);
 
     expect(repeatedResult).toEqual(firstResult);
     expect(recognizeMock).toHaveBeenCalledTimes(firstRecognitionCount);
 
-    await getCameraTimestampInfoForImage(url, Buffer.from('changed image'));
-    expect(recognizeMock).toHaveBeenCalledTimes(firstRecognitionCount * 2);
+    await getCameraTimestampInfoForImage(dgtUrl('92001'), Buffer.from('changed image'));
+    const changedBytesRecognitionCount = recognizeMock.mock.calls.length;
+    expect(changedBytesRecognitionCount).toBeGreaterThan(firstRecognitionCount);
+
+    const cameraProfileUrl = 'https://meteocercedilla.com/webcams/webcamoeste.jpg';
+    const weatherProfileUrl = 'https://meteocercedilla.com/estacion/heatchillcomp.png';
+    await getCameraTimestampInfoForImage(
+      cameraProfileUrl,
+      firstImage,
+    );
+    const cameraProfileRecognitionCount = recognizeMock.mock.calls.length;
+    expect(cameraProfileRecognitionCount).toBeGreaterThan(changedBytesRecognitionCount);
+
+    await getCameraTimestampInfoForImage(weatherProfileUrl, firstImage);
+    expect(recognizeMock.mock.calls.length).toBeGreaterThan(cameraProfileRecognitionCount);
+  });
+
+  it('deduplicates concurrent recognition requests for identical bytes and profile', async () => {
+    const image = Buffer.from('concurrent identical image');
+    const [firstResult, secondResult] = await Promise.all([
+      getCameraTimestampInfoForImage(dgtUrl('92043'), image),
+      getCameraTimestampInfoForImage(dgtUrl('92044'), image),
+    ]);
+
+    expect(secondResult).toEqual(firstResult);
+    expect(recognizeMock).toHaveBeenCalledTimes(9);
+  });
+
+  it('expires local OCR results after their configured TTL', async () => {
+    const url = dgtUrl('92045');
+    const image = Buffer.from('expiring local result');
+    const ttlMs = imageProviders.dgt.ocr!.cacheTtlMs;
+
+    await getCameraTimestampInfoForImage(url, image);
+    const firstRecognitionCount = recognizeMock.mock.calls.length;
+    vi.advanceTimersByTime(ttlMs + 1);
+    await getCameraTimestampInfoForImage(url, image);
+
+    expect(recognizeMock.mock.calls.length).toBeGreaterThan(firstRecognitionCount);
+    expect(getCacheMock).not.toHaveBeenCalled();
+  });
+
+  it('reads and writes small OCR recognitions through Runtime Cache on Vercel', async () => {
+    vi.stubEnv('VERCEL', '1');
+    const image = Buffer.from('runtime-cache stored image');
+
+    await getCameraTimestampInfoForImage(dgtUrl('92046'), image);
+
+    expect(getCacheMock).toHaveBeenCalledWith({namespace: 'navacerrada:camera-ocr:v1'});
+    expect(runtimeCacheGetMock).toHaveBeenCalledOnce();
+    expect(runtimeCacheSetMock).toHaveBeenCalledOnce();
+    expect(runtimeCacheSetMock.mock.calls[0][0]).toMatch(/^dgt:[a-f\d]{64}:[a-f\d]{64}$/);
+    expect(runtimeCacheSetMock.mock.calls[0][1]).toMatchObject({
+      completeCandidates: expect.arrayContaining([
+        expect.objectContaining({reading: '31/12/2026 16:20:00'}),
+      ]),
+      timeOnlyCandidates: [],
+    });
+    expect(runtimeCacheSetMock.mock.calls[0][2]).toEqual({ttl: 300});
+  });
+
+  it('uses a valid Runtime Cache hit without running OCR', async () => {
+    vi.stubEnv('VERCEL', '1');
+    runtimeCacheGetMock.mockResolvedValueOnce({
+      completeCandidates: [{
+        timestamp: Date.parse('2026-12-31T15:20:00.000Z'),
+        reading: '31/12/2026 16:20:00',
+      }],
+      timeOnlyCandidates: [],
+    });
+
+    const result = await getCameraTimestampInfoForImage(
+      dgtUrl('92047'),
+      Buffer.from('runtime-cache hit image'),
+    );
+
+    expect(result).toMatchObject({
+      timestamp: Date.parse('2026-12-31T15:20:00.000Z'),
+      classification: 'assessed',
+      source: 'ocr',
+    });
+    expect(sharpMock).not.toHaveBeenCalled();
+    expect(recognizeMock).not.toHaveBeenCalled();
+    expect(runtimeCacheSetMock).not.toHaveBeenCalled();
+  });
+
+  it('treats malformed Runtime Cache entries as misses', async () => {
+    vi.stubEnv('VERCEL', '1');
+    runtimeCacheGetMock.mockResolvedValueOnce({completeCandidates: 'invalid'});
+
+    const result = await getCameraTimestampInfoForImage(
+      dgtUrl('92049'),
+      Buffer.from('malformed runtime-cache image'),
+    );
+
+    expect(result).toMatchObject({classification: 'assessed', source: 'ocr'});
+    expect(recognizeMock).toHaveBeenCalled();
+    expect(runtimeCacheSetMock).toHaveBeenCalledOnce();
+  });
+
+  it('continues OCR when a Runtime Cache read does not resolve', async () => {
+    vi.stubEnv('VERCEL', '1');
+    runtimeCacheGetMock.mockImplementationOnce(() => new Promise<null>(() => {}));
+
+    const resultPromise = getCameraTimestampInfoForImage(
+      dgtUrl('92050'),
+      Buffer.from('runtime-cache timeout image'),
+    );
+    await vi.advanceTimersByTimeAsync(200);
+    const result = await resultPromise;
+
+    expect(result).toMatchObject({classification: 'assessed', source: 'ocr'});
+    expect(recognizeMock).toHaveBeenCalled();
+  });
+
+  it('continues OCR when Runtime Cache reads and writes fail', async () => {
+    vi.stubEnv('VERCEL', '1');
+    runtimeCacheGetMock.mockRejectedValueOnce(new Error('cache read unavailable'));
+    runtimeCacheSetMock.mockRejectedValueOnce(new Error('cache quota exhausted'));
+
+    const result = await getCameraTimestampInfoForImage(
+      dgtUrl('92048'),
+      Buffer.from('runtime-cache failure image'),
+    );
+
+    expect(result).toMatchObject({classification: 'assessed', source: 'ocr'});
+    expect(recognizeMock).toHaveBeenCalled();
+    expect(runtimeCacheSetMock).toHaveBeenCalledOnce();
   });
 
   it('does not cache OCR failures', async () => {

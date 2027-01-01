@@ -53,6 +53,7 @@ export interface ImageProviderConfig {
   contentTypeFallback: string | null;
   headers: Record<string, string>;
   proxy: boolean;
+  parallelDirect?: boolean;
   freshness: ImageTimestampFreshness;
   unavailableImageHashes: readonly string[];
 }
@@ -120,6 +121,7 @@ export const imageProviders = {
     contentTypeFallback: 'image/jpeg',
     headers: {},
     proxy: false,
+    parallelDirect: true,
     freshness: {
       maxAgeMs: 60 * 60 * 1000,
       maxFutureSkewMs: 5 * 60 * 1000,
@@ -161,6 +163,7 @@ export const imageProviders = {
     contentTypeFallback: 'image/jpeg',
     headers: {},
     proxy: false,
+    parallelDirect: true,
     freshness: {
       maxAgeMs: 60 * 60 * 1000,
       maxFutureSkewMs: 5 * 60 * 1000,
@@ -526,6 +529,9 @@ export const validateImagePipelineConfig = (
     if (typeof provider.proxy !== 'boolean') {
       throw new Error(`Invalid proxy setting for image provider: ${providerId}`);
     }
+    if (provider.parallelDirect !== undefined && typeof provider.parallelDirect !== 'boolean') {
+      throw new Error(`Invalid parallel direct setting for image provider: ${providerId}`);
+    }
     if (provider.extractor === 'ocr') {
       if (
         !provider.ocr ||
@@ -675,6 +681,7 @@ export interface ResolvedImagePipelineConfig {
   contentTypeFallback: string | null;
   headers: Record<string, string>;
   proxy: boolean;
+  parallelDirect: boolean;
   freshness: ImageTimestampFreshness;
   unavailableImageHashes: readonly string[];
 }
@@ -726,6 +733,9 @@ export const resolveImagePipelineConfig = (
     contentTypeFallback: provider.contentTypeFallback,
     headers: resource?.headers ?? provider.headers,
     proxy: provider.proxy,
+    parallelDirect: provider.parallelDirect === true &&
+      !provider.proxy &&
+      Object.keys(resource?.headers ?? provider.headers).length === 0,
     freshness: provider.freshness,
     unavailableImageHashes: provider.unavailableImageHashes,
   };

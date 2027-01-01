@@ -1,5 +1,6 @@
 import {createHash} from 'node:crypto';
-import {resolveImagePipelineConfig} from '@/config/imagePipelineConfig';
+import {getCache} from '@vercel/functions';
+import {resolveImagePipelineConfig, type ResolvedImageOcrConfig} from '@/config/imagePipelineConfig';
 import {assessImageTimestampRecognition, isCameraTimestampRecent} from '@/lib/images/timestampAssessment';
 import {extractLastModifiedTimestamp} from '@/lib/images/lastModifiedTimestampExtractor';
 import {extractOcrTimestamp} from '@/lib/images/ocrTimestampExtractor';
@@ -32,6 +33,86 @@ const timestampCache = new Map<string, {
   expiresAt: number;
   recognition: Promise<TimestampRecognition | null>;
 }>();
+const MAX_LOCAL_OCR_CACHE_ENTRIES = 256;
+const RUNTIME_CACHE_NAMESPACE = 'navacerrada:camera-ocr:v1';
+const RUNTIME_CACHE_READ_TIMEOUT_MS = 200;
+
+const getRecognitionCacheKey = (
+  providerId: string,
+  ocrConfig: ResolvedImageOcrConfig,
+  imageHash: string,
+) => {
+  const profileFingerprint = createHash('sha256').update(JSON.stringify([
+    ocrConfig.profileId,
+    ocrConfig.languageDataVersion,
+    ocrConfig.workerCount,
+    ocrConfig.workerCacheMethod,
+    ocrConfig.profile,
+  ])).digest('hex');
+  return `${providerId}:${imageHash}:${profileFingerprint}`;
+};
+
+const isRecord = (value: unknown): value is Record<string, unknown> => (
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+);
+
+const isTimestampRecognition = (value: unknown): value is TimestampRecognition => {
+  if (!isRecord(value) || !Array.isArray(value.completeCandidates) || !Array.isArray(value.timeOnlyCandidates)) {
+    return false;
+  }
+  if (
+    value.completeCandidates.some((candidate) => (
+      !isRecord(candidate) ||
+      typeof candidate.timestamp !== 'number' ||
+      !Number.isFinite(candidate.timestamp) ||
+      typeof candidate.reading !== 'string'
+    )) ||
+    value.timeOnlyCandidates.some((candidate) => (
+      !isRecord(candidate) ||
+      typeof candidate.time !== 'string' ||
+      typeof candidate.reading !== 'string'
+    ))
+  ) {
+    return false;
+  }
+  return value.outOfService === undefined || typeof value.outOfService === 'boolean';
+};
+
+const readRuntimeRecognition = async (cacheKey: string): Promise<TimestampRecognition | null> => {
+  if (process.env.VERCEL !== '1') return null;
+
+  let timeoutId: ReturnType<typeof setTimeout> | null = null;
+  try {
+    const cacheRead = getCache({namespace: RUNTIME_CACHE_NAMESPACE}).get(cacheKey);
+    const cached = await Promise.race([
+      cacheRead,
+      new Promise<null>((resolve) => {
+        timeoutId = setTimeout(() => resolve(null), RUNTIME_CACHE_READ_TIMEOUT_MS);
+      }),
+    ]);
+    return isTimestampRecognition(cached) ? cached : null;
+  } catch {
+    return null;
+  } finally {
+    if (timeoutId !== null) clearTimeout(timeoutId);
+  }
+};
+
+const writeRuntimeRecognition = async (
+  cacheKey: string,
+  recognition: TimestampRecognition,
+  ttlMs: number,
+): Promise<void> => {
+  if (process.env.VERCEL !== '1') return;
+
+  try {
+    await getCache({namespace: RUNTIME_CACHE_NAMESPACE}).set(cacheKey, recognition, {
+      ttl: Math.max(1, Math.ceil(ttlMs / 1000)),
+    });
+  } catch {
+    return;
+  }
+};
 
 export const supportsCameraTimestamp = (url: URL): boolean => {
   const config = resolveImagePipelineConfig(url);
@@ -100,7 +181,7 @@ export const getCameraTimestampInfoForImage = (
     return Promise.resolve(attachLastModified(null, lastModifiedHeader));
   }
 
-  const cacheKey = `${url}|${getImageHash()}`;
+  const cacheKey = getRecognitionCacheKey(pipelineConfig.providerId, ocrConfig, getImageHash());
   const now = assessmentTime ?? new Date();
   const useCache = assessmentTime === undefined;
   if (useCache) {
@@ -110,6 +191,8 @@ export const getCameraTimestampInfoForImage = (
   }
   const cached = timestampCache.get(cacheKey);
   if (useCache && cached && cached.expiresAt > now.getTime()) {
+    timestampCache.delete(cacheKey);
+    timestampCache.set(cacheKey, cached);
     return cached.recognition.then((recognition) => attachLastModified(
       recognition
         ? assessImageTimestampRecognition(
@@ -123,7 +206,17 @@ export const getCameraTimestampInfoForImage = (
     ));
   }
 
-  const recognition = extractOcrTimestamp(url, image, now, ocrConfig).then((result) => {
+  let recognition: Promise<TimestampRecognition | null>;
+  recognition = (async () => {
+    if (useCache) {
+      const runtimeRecognition = await readRuntimeRecognition(cacheKey);
+      if (runtimeRecognition) return runtimeRecognition;
+    }
+
+    const result = await extractOcrTimestamp(url, image, now, ocrConfig);
+    if (useCache && result) void writeRuntimeRecognition(cacheKey, result, ocrConfig.cacheTtlMs);
+    return result;
+  })().then((result) => {
     if (result === null && timestampCache.get(cacheKey)?.recognition === recognition) {
       timestampCache.delete(cacheKey);
     }
@@ -134,6 +227,11 @@ export const getCameraTimestampInfoForImage = (
       expiresAt: now.getTime() + ocrConfig.cacheTtlMs,
       recognition,
     });
+    while (timestampCache.size > MAX_LOCAL_OCR_CACHE_ENTRIES) {
+      const oldestKey = timestampCache.keys().next().value;
+      if (oldestKey === undefined) break;
+      timestampCache.delete(oldestKey);
+    }
   }
   return recognition.then((result) => attachLastModified(
     result

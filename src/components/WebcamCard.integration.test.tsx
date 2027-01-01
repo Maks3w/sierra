@@ -92,6 +92,10 @@ const flushPromises = async () => {
   await Promise.resolve();
 };
 
+const getTimestampAnalysisRequests = () => vi.mocked(fetch).mock.calls.filter(([input, options]) => (
+  String(input).startsWith('/cameraTimestamp?') && options?.method === 'POST'
+));
+
 describe('WebcamCard and WebcamImage integration', () => {
   it('shows the last refresh attempt and keeps the camera fresh through its configured grace period', async () => {
     vi.mocked(fetch).mockImplementation(async (_input: RequestInfo | URL, options?: RequestInit) => {
@@ -158,20 +162,23 @@ describe('WebcamCard and WebcamImage integration', () => {
       vi.advanceTimersByTime(0);
       await flushPromises();
     });
-    expect(vi.mocked(fetch).mock.calls.filter(([, options]) => options?.method !== 'POST')).toHaveLength(1);
+    expect(container.querySelector('img')?.getAttribute('src')).toContain('/~cam/parkingnew.jpg');
+    expect(getTimestampAnalysisRequests()).toHaveLength(1);
 
     await act(async () => {
       fireEvent.load(container.querySelector('img')!);
       await flushPromises();
     });
     expect(screen.getAllByText('31 dic 2026, 17:00:00')).toHaveLength(2);
-    expect(vi.mocked(fetch).mock.calls.filter(([, options]) => options?.method !== 'POST')).toHaveLength(1);
+    expect(getTimestampAnalysisRequests()).toHaveLength(1);
+    expect(vi.mocked(fetch).mock.calls.some(([input]) => String(input).startsWith('/cameraSnapshot?')))
+      .toBe(false);
 
     await act(async () => {
       vi.advanceTimersByTime(5 * 60_000);
       await flushPromises();
     });
-    expect(vi.mocked(fetch).mock.calls.filter(([, options]) => options?.method !== 'POST')).toHaveLength(2);
+    expect(getTimestampAnalysisRequests()).toHaveLength(2);
 
     await act(async () => {
       fireEvent.load(container.querySelector('img')!);
@@ -191,7 +198,7 @@ describe('WebcamCard and WebcamImage integration', () => {
       vi.advanceTimersByTime(5 * 60_000);
       await flushPromises();
     });
-    expect(vi.mocked(fetch).mock.calls.filter(([, options]) => options?.method !== 'POST')).toHaveLength(3);
+    expect(getTimestampAnalysisRequests()).toHaveLength(3);
 
     await act(async () => {
       fireEvent.load(container.querySelector('img')!);
@@ -204,14 +211,14 @@ describe('WebcamCard and WebcamImage integration', () => {
     fireEvent.click(summary);
     expect(within(unavailable).getByRole('link', {name: 'Ampliar cámara Cámara de prueba'})).toBeTruthy();
     expect(within(unavailable).queryByText(/Motivo:/)).toBeNull();
-    expect(vi.mocked(fetch).mock.calls.filter(([, options]) => options?.method !== 'POST')).toHaveLength(3);
+    expect(getTimestampAnalysisRequests()).toHaveLength(3);
 
     await act(async () => {
       vi.advanceTimersByTime(0);
       await flushPromises();
     });
     expect(container.querySelector('img')).not.toBeNull();
-    expect(vi.mocked(fetch).mock.calls.filter(([, options]) => options?.method !== 'POST')).toHaveLength(4);
+    expect(getTimestampAnalysisRequests()).toHaveLength(4);
 
     await act(async () => {
       fireEvent.load(container.querySelector('img')!);
@@ -223,7 +230,7 @@ describe('WebcamCard and WebcamImage integration', () => {
       vi.advanceTimersByTime(5 * 60_000);
       await flushPromises();
     });
-    expect(vi.mocked(fetch).mock.calls.filter(([, options]) => options?.method !== 'POST')).toHaveLength(5);
+    expect(getTimestampAnalysisRequests()).toHaveLength(5);
 
     await act(async () => {
       fireEvent.load(container.querySelector('img')!);
