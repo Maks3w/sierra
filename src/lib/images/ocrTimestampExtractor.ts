@@ -2,12 +2,7 @@ import {dirname, join} from 'node:path';
 import englishLanguageData from '@tesseract.js-data/eng';
 import sharp from 'sharp';
 import {createWorker, type PSM} from 'tesseract.js';
-import {
-  imageOcrDefaults,
-  imageTimestampDefaults,
-  imageTimestampProfiles,
-  resolveImagePipelineConfig,
-} from '@/config/imagePipelineConfig';
+import type {ResolvedImageOcrConfig} from '@/config/imagePipelineConfig';
 import {
   boundOcrReading,
   CAMERA_TIME_ONLY_PATTERN,
@@ -41,29 +36,27 @@ const scaledRegion = (
   height: Math.floor(height * regionHeight),
 });
 
-const languageDataPath = join(
-  dirname(englishLanguageData.langPath),
-  imageOcrDefaults.languageDataVersion,
-);
-let workerPromise: ReturnType<typeof createWorker> | undefined;
+const workerPromises = new Map<string, ReturnType<typeof createWorker>>();
 let recognitionQueue: Promise<void> = Promise.resolve();
 
-const getWorker = () => {
+const getWorker = (config: ResolvedImageOcrConfig) => {
+  const workerKey = JSON.stringify([
+    config.languageDataVersion,
+    config.workerCount,
+    config.workerCacheMethod,
+  ]);
+  let workerPromise = workerPromises.get(workerKey);
   if (!workerPromise) {
-    workerPromise = createWorker(englishLanguageData.code, imageOcrDefaults.workerCount, {
+    const languageDataPath = join(dirname(englishLanguageData.langPath), config.languageDataVersion);
+    workerPromise = createWorker(englishLanguageData.code, config.workerCount, {
       langPath: languageDataPath,
       gzip: englishLanguageData.gzip,
-      cacheMethod: imageOcrDefaults.workerCacheMethod,
-    }).then(async (worker) => {
-      await worker.setParameters({
-        tessedit_char_whitelist: imageOcrDefaults.characters,
-        tessedit_pageseg_mode: imageOcrDefaults.defaultPageSegmentation,
-      });
-      return worker;
+      cacheMethod: config.workerCacheMethod,
     }).catch((error: unknown) => {
-      workerPromise = undefined;
+      workerPromises.delete(workerKey);
       throw error;
     });
+    workerPromises.set(workerKey, workerPromise);
   }
 
   return workerPromise;
@@ -73,9 +66,10 @@ const recognizeImage = (
   image: Buffer,
   characterWhitelist: string,
   pageSegmentation: PSM,
+  config: ResolvedImageOcrConfig,
 ): Promise<string> => {
   const recognition = recognitionQueue.then(async () => {
-    const worker = await getWorker();
+    const worker = await getWorker(config);
     await worker.setParameters({
       tessedit_char_whitelist: characterWhitelist,
       tessedit_pageseg_mode: pageSegmentation,
@@ -87,61 +81,50 @@ const recognizeImage = (
   return recognition;
 };
 
-const getTimestampProfile = (url: URL) => {
-  const profileId = resolveImagePipelineConfig(url)?.timestampProfile;
-  return profileId
-    ? imageTimestampProfiles[profileId as keyof typeof imageTimestampProfiles]
-    : undefined;
-};
-
 export const extractOcrTimestamp = async (
   url: string,
   imageBuffer: Buffer,
   now: Date,
+  ocrConfig: ResolvedImageOcrConfig,
 ): Promise<TimestampRecognition | null> => {
-  const parsedUrl = new URL(url);
-  const pipelineConfig = resolveImagePipelineConfig(parsedUrl);
-  const timeZone = pipelineConfig?.timeZone ?? imageTimestampDefaults.timeZone;
-
   try {
     const {width, height} = await sharp(imageBuffer).metadata();
-    const profile = getTimestampProfile(parsedUrl);
-    if (!width || !height || !profile) {
+    const profile = ocrConfig.profile;
+    const timeZone = profile.timeZone;
+    if (!width || !height) {
       console.warn(`Could not locate a timestamp on the camera image: ${url}`);
       return null;
     }
 
     const completeCandidates: TimestampCandidate[] = [];
     const timeOnlyCandidates: TimeOnlyCandidate[] = [];
-    const crops = [profile.crop, ...(profile.alternateCrops ?? [])];
-    const preprocessPasses = profile.preprocessingPasses ?? [
-      profile.threshold,
-      ...(profile.alternateThresholds ?? []),
-    ].map((threshold) => ({threshold, normalize: true, negate: false}));
+    const crops = [profile.crop, ...profile.alternateCrops];
+    const preprocessPasses = profile.preprocessingPasses;
     for (const crop of crops) {
       const region = scaledRegion(width, height, ...crop);
       for (const pass of preprocessPasses) {
         const pageSegmentations = [
           profile.pageSegmentation,
-          ...(profile.alternatePageSegmentations ?? []),
+          ...profile.alternatePageSegmentations,
         ];
         let imagePipeline = sharp(imageBuffer)
           .extract(region)
           .resize(
-            profile.targetHeight !== undefined
+            profile.targetHeight !== null
               ? {height: profile.targetHeight}
               : {width: region.width * profile.scale},
           )
           .grayscale();
-        if (pass.normalize !== false) imagePipeline = imagePipeline.normalize();
-        if (pass.threshold !== undefined) imagePipeline = imagePipeline.threshold(pass.threshold);
+        if (pass.normalize) imagePipeline = imagePipeline.normalize();
+        if (pass.threshold !== null) imagePipeline = imagePipeline.threshold(pass.threshold);
         if (pass.negate) imagePipeline = imagePipeline.negate();
         const image = await imagePipeline.png().toBuffer();
         for (const pageSegmentation of pageSegmentations) {
           const text = await recognizeImage(
             image,
-            profile.characterWhitelist ?? imageOcrDefaults.characters,
+            profile.characterWhitelist,
             pageSegmentation,
+            ocrConfig,
           );
           const parsedTimestamp = parseCameraTimestamp(text, timeZone);
           if (parsedTimestamp) {
@@ -153,7 +136,7 @@ export const extractOcrTimestamp = async (
 
           if (profile.timeOnlyFallback) {
             const timeMatch = text.match(CAMERA_TIME_ONLY_PATTERN);
-            if (timeMatch && parseCameraTimeOnlyTimestamp(text, timeZone)) {
+            if (timeMatch && parseCameraTimeOnlyTimestamp(text, timeZone, now)) {
               timeOnlyCandidates.push({
                 time: timeMatch.slice(1).filter(Boolean).join(':'),
                 reading: boundOcrReading(text),

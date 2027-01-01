@@ -1,8 +1,10 @@
 import {describe, expect, it} from 'vitest';
+import {imageProviders} from '@/config/imagePipelineConfig';
 import {assessTimestampRecognition} from './timestampAssessment';
 import type {TimestampRecognition} from './timestampTypes';
 
 const NOW = new Date('2026-12-31T15:30:00.000Z');
+const freshness = imageProviders.dgt.freshness;
 
 describe('timestamp assessment', () => {
   it('assesses a complete OCR reading in its configured timezone', () => {
@@ -14,7 +16,7 @@ describe('timestamp assessment', () => {
       timeOnlyCandidates: [],
     };
 
-    expect(assessTimestampRecognition(recognition, NOW, 'Europe/Madrid')).toMatchObject({
+    expect(assessTimestampRecognition(recognition, NOW, 'Europe/Madrid', freshness)).toMatchObject({
       timestamp: Date.parse('2026-12-31T15:20:00.000Z'),
       source: 'ocr',
       classification: 'assessed',
@@ -26,7 +28,7 @@ describe('timestamp assessment', () => {
     expect(assessTimestampRecognition({
       completeCandidates: [],
       timeOnlyCandidates: [{time: '16:20:00', reading: '16:20:00'}],
-    }, NOW, 'Europe/Madrid')).toMatchObject({
+    }, NOW, 'Europe/Madrid', freshness)).toMatchObject({
       timestamp: null,
       source: 'ocr-time-only',
       classification: 'uncertain',
@@ -37,7 +39,7 @@ describe('timestamp assessment', () => {
       completeCandidates: [],
       timeOnlyCandidates: [],
       outOfService: true,
-    }, NOW, 'Europe/Madrid')).toMatchObject({
+    }, NOW, 'Europe/Madrid', freshness)).toMatchObject({
       timestamp: null,
       outOfService: true,
       classification: 'assessed',
@@ -53,7 +55,7 @@ describe('timestamp assessment', () => {
       timeOnlyCandidates: [],
     };
 
-    expect(assessTimestampRecognition(recognition, NOW, 'Europe/Madrid')).toMatchObject({
+    expect(assessTimestampRecognition(recognition, NOW, 'Europe/Madrid', freshness)).toMatchObject({
       classification: 'uncertain',
       uncertaintyReason: 'conflicting-readings',
     });

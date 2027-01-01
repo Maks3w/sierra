@@ -1,5 +1,8 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
-import {MAX_IMAGE_BYTES, retrieveImage} from './safeImageRetrieval';
+import {imageProviders} from '@/config/imagePipelineConfig';
+import {retrieveImage} from './safeImageRetrieval';
+
+const MAX_IMAGE_BYTES = imageProviders.dgt.maxImageBytes;
 
 const fetchMock = vi.fn();
 

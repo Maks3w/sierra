@@ -1,8 +1,8 @@
 import axios from 'axios';
 import {NextRequest, NextResponse} from "next/server";
-import { placesWithInfoNieve } from '@/config/placesConfig';
+import {placesWithInfoNieve} from '@/config/imagePipelineConfig';
 
-// Extract valid estacion codes from placesConfig
+// Extract valid estacion codes from the places configuration
 const validEstaciones = placesWithInfoNieve
   .map(place => place.infoNieve!.toString());
 

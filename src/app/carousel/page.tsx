@@ -1,5 +1,5 @@
 import PlaceCarousel from '@/components/PlaceCarousel';
-import places from '@/config/placesConfig';
+import places from '@/config/imagePipelineConfig';
 
 export default async function CarouselPage({searchParams}: {
   searchParams: Promise<{

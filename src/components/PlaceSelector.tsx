@@ -1,6 +1,6 @@
 'use client';
 
-import places from "@/config/placesConfig";
+import places from "@/config/imagePipelineConfig";
 import Link from "next/link";
 import {usePathname} from "next/navigation";
 

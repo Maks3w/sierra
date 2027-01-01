@@ -1,9 +1,4 @@
-import {
-  imagePipelineDefaults,
-  resolveImagePipelineConfig,
-} from '@/config/imagePipelineConfig';
-
-export const MAX_IMAGE_BYTES = imagePipelineDefaults.maxImageBytes;
+import {resolveImagePipelineConfig} from '@/config/imagePipelineConfig';
 
 export interface RetrievedImage {
   image: Buffer;

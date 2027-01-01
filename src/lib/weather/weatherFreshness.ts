@@ -1,5 +1,5 @@
 import {getCameraTimestampInfo} from '@/lib/webcams/cameraTimestamp';
-import {imageTimestampDefaults, resolveImagePipelineConfig} from '@/config/imagePipelineConfig';
+import {resolveImagePipelineConfig} from '@/config/imagePipelineConfig';
 import {isImageTimestampRecent} from '@/lib/images/timestampAssessment';
 import type {
   ImageTimestampClassification,
@@ -34,8 +34,9 @@ export const getWeatherImageFreshness = async (
 ): Promise<WeatherImageFreshness> => {
   const timestampInfo = await getCameraTimestampInfo(url, headers);
   const checkedAt = now ?? Date.now();
-  const freshness = resolveImagePipelineConfig(new URL(url))?.freshness
-    ?? imageTimestampDefaults.freshness;
+  const pipelineConfig = resolveImagePipelineConfig(new URL(url));
+  if (!pipelineConfig) throw new Error(`Unknown image configuration: ${url}`);
+  const freshness = pipelineConfig.freshness;
   const refreshGraceMinutes = freshness.refreshGraceMinutes;
   const freshnessWithGrace = {
     ...freshness,

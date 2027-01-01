@@ -1,9 +1,9 @@
 import {
   getCameraSnapshot,
   getCameraTimestampInfoForImage,
-  MAX_CAMERA_IMAGE_BYTES,
 } from '@/lib/webcams/cameraTimestamp';
 import {resolveCameraRequest} from '@/lib/webcams/cameraUrl';
+import {resolveImagePipelineConfig} from '@/config/imagePipelineConfig';
 
 export const revalidate = 0;
 
@@ -35,7 +35,7 @@ export async function GET(request: Request) {
   return new Response(new Uint8Array(snapshot.image), {headers});
 }
 
-const readImageBody = async (request: Request): Promise<Buffer | null> => {
+const readImageBody = async (request: Request, maxBytes: number): Promise<Buffer | null> => {
   const reader = request.body?.getReader();
   if (!reader) return null;
 
@@ -46,7 +46,7 @@ const readImageBody = async (request: Request): Promise<Buffer | null> => {
       const {done, value} = await reader.read();
       if (done) return Buffer.concat(chunks, totalBytes);
       totalBytes += value.byteLength;
-      if (totalBytes > MAX_CAMERA_IMAGE_BYTES) {
+      if (totalBytes > maxBytes) {
         await reader.cancel();
         return null;
       }
@@ -67,16 +67,20 @@ export async function POST(request: Request) {
   if (!cameraRequest) {
     return Response.json({error: 'URL not allowed'}, {status: 403});
   }
+  const pipelineConfig = resolveImagePipelineConfig(new URL(cameraRequest.url));
+  if (!pipelineConfig) {
+    return Response.json({error: 'URL not allowed'}, {status: 403});
+  }
 
   const contentLength = Number(request.headers.get('content-length'));
-  if (Number.isFinite(contentLength) && contentLength > MAX_CAMERA_IMAGE_BYTES) {
+  if (Number.isFinite(contentLength) && contentLength > pipelineConfig.maxImageBytes) {
     return Response.json({error: 'Image is too large'}, {status: 413});
   }
   if (!request.headers.get('content-type')?.startsWith('image/')) {
     return Response.json({error: 'An image body is required'}, {status: 415});
   }
 
-  const image = await readImageBody(request);
+  const image = await readImageBody(request, pipelineConfig.maxImageBytes);
   if (!image || image.length === 0) {
     return Response.json({error: 'Image is missing or too large'}, {status: 413});
   }

@@ -8,14 +8,14 @@ import type {CameraRefreshAttempt} from '@/types/Places';
 
 const mockWebcam: Webcam = {
   name: 'Test Webcam',
-  url: 'https://example.com/webcam.jpg',
+  url: 'https://etraffic.dgt.es/camarasEtraffic/1016.jpg',
   providerName: 'Test Provider',
   providerImage: 'My image',
 };
 
 const mockWebcamWithProxy: Webcam = {
   name: 'Test Webcam with Proxy',
-  url: 'https://example.com/webcam-proxy.jpg',
+  url: 'https://meteosierra.com/cams/telegrafo/webcam.jpg',
   providerName: 'Test Provider',
   providerImage: 'My image with proxy',
 };

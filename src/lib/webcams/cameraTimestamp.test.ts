@@ -1,4 +1,5 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
+import {imageProviders} from '@/config/imagePipelineConfig';
 import {
   getCameraFreshness,
   getCameraAgeMinutes,
@@ -13,33 +14,36 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const parseMadridTimestamp = (text: string) => parseCameraTimestamp(text, 'Europe/Madrid');
+const cameraFreshness = imageProviders.dgt.freshness;
+
 describe('camera timestamps', () => {
   it('parses the DGT and Venta Marcelino date formats', () => {
-    expect(parseCameraTimestamp('31/12/2026 11:57:02 THU'))
+    expect(parseMadridTimestamp('31/12/2026 11:57:02 THU'))
       .toEqual(new Date('2026-12-31T10:57:02.000Z'));
-    expect(parseCameraTimestamp('31-12-2026 11:57:02'))
+    expect(parseMadridTimestamp('31-12-2026 11:57:02'))
       .toEqual(new Date('2026-12-31T10:57:02.000Z'));
-    expect(parseCameraTimestamp('31122026 11:57:02'))
+    expect(parseMadridTimestamp('31122026 11:57:02'))
       .toEqual(new Date('2026-12-31T10:57:02.000Z'));
-    expect(parseCameraTimestamp('31/12 22026 11:57:02'))
+    expect(parseMadridTimestamp('31/12 22026 11:57:02'))
       .toEqual(new Date('2026-12-31T10:57:02.000Z'));
   });
 
   it('parses ISO-formatted Valdesquí and Meteosierra timestamps', () => {
-    expect(parseCameraTimestamp('2026-12-31 12:05:05'))
+    expect(parseMadridTimestamp('2026-12-31 12:05:05'))
       .toEqual(new Date('2026-12-31T11:05:05.000Z'));
-    expect(parseCameraTimestamp('20261231 12:00:08'))
+    expect(parseMadridTimestamp('20261231 12:00:08'))
       .toEqual(new Date('2026-12-31T11:00:08.000Z'));
-    expect(parseCameraTimestamp('2026-12-31 120508'))
+    expect(parseMadridTimestamp('2026-12-31 120508'))
       .toEqual(new Date('2026-12-31T11:05:08.000Z'));
-    expect(parseCameraTimestamp('2026-12-31 12:05'))
+    expect(parseMadridTimestamp('2026-12-31 12:05'))
       .toEqual(new Date('2026-12-31T11:05:00.000Z'));
   });
 
   it('parses complete Valdesquí camera headers', () => {
-    expect(parseCameraTimestamp('PARKING - 2026-12-31 16:12:26'))
+    expect(parseMadridTimestamp('PARKING - 2026-12-31 16:12:26'))
       .toEqual(new Date('2026-12-31T15:12:26.000Z'));
-    expect(parseCameraTimestamp('COTA 1800 - 2026-12-31 16:15:04'))
+    expect(parseMadridTimestamp('COTA 1800 - 2026-12-31 16:15:04'))
       .toEqual(new Date('2026-12-31T15:15:04.000Z'));
   });
 
@@ -55,20 +59,20 @@ describe('camera timestamps', () => {
   });
 
   it('recovers a DMY date when OCR mistakes a slash for a digit', () => {
-    expect(parseCameraTimestamp('31712-2026 15:12:04'))
+    expect(parseMadridTimestamp('31712-2026 15:12:04'))
       .toEqual(new Date('2026-12-31T14:12:04.000Z'));
   });
 
   it('rejects a timestamp when OCR leaves trailing seconds outside the match', () => {
-    expect(parseCameraTimestamp('31-12-2026 1 17:34:30')).toBeNull();
+    expect(parseMadridTimestamp('31-12-2026 1 17:34:30')).toBeNull();
   });
 
   it('rejects second-less timestamps followed by stray OCR digits', () => {
-    expect(parseCameraTimestamp('31212-2026 17: 48 14 40 56: : : 48')).toBeNull();
-    expect(parseCameraTimestamp('- / 0\n1412-2020 117 8:\n:\n/ 7')).toBeNull();
-    expect(parseCameraTimestamp('31/12/2026 11:57 THU'))
+    expect(parseMadridTimestamp('31212-2026 17: 48 14 40 56: : : 48')).toBeNull();
+    expect(parseMadridTimestamp('- / 0\n1412-2020 117 8:\n:\n/ 7')).toBeNull();
+    expect(parseMadridTimestamp('31/12/2026 11:57 THU'))
       .toEqual(new Date('2026-12-31T10:57:00.000Z'));
-    expect(parseCameraTimestamp('2026-12-31 12:05'))
+    expect(parseMadridTimestamp('2026-12-31 12:05'))
       .toEqual(new Date('2026-12-31T11:05:00.000Z'));
   });
 
@@ -87,22 +91,22 @@ describe('camera timestamps', () => {
   });
 
   it('keeps the date and minute when OCR misreads the seconds', () => {
-    expect(parseCameraTimestamp('31-12-2026 14:49:99'))
+    expect(parseMadridTimestamp('31-12-2026 14:49:99'))
       .toEqual(new Date('2026-12-31T13:49:00.000Z'));
   });
 
   it('resolves a time-only Valdesqui stamp to the nearest local date', () => {
     const now = new Date('2026-12-31T13:40:00.000Z');
-    const timestamp = parseCameraTimeOnlyTimestamp('14: 35:09', undefined, now);
+    const timestamp = parseCameraTimeOnlyTimestamp('14: 35:09', 'Europe/Madrid', now);
 
     expect(timestamp).toEqual(new Date('2026-12-31T13:35:09.000Z'));
-    expect(isCameraTimestampRecent(timestamp!, now)).toBe(true);
+    expect(isCameraTimestampRecent(timestamp!, now, cameraFreshness)).toBe(true);
   });
 
   it('resolves time-only stamps across midnight', () => {
     expect(parseCameraTimeOnlyTimestamp(
       '23:59:00',
-      undefined,
+      'Europe/Madrid',
       new Date('2027-01-01T00:01:00.000Z'),
     )).toEqual(new Date('2026-12-31T22:59:00.000Z'));
   });
@@ -110,16 +114,16 @@ describe('camera timestamps', () => {
   it('finds the time within an OCR line containing other text', () => {
     expect(parseCameraTimeOnlyTimestamp(
       'COTA 1800 - 2026-12-31 14: 50:05',
-      undefined,
+      'Europe/Madrid',
       new Date('2026-12-31T13:55:00.000Z'),
     )).toEqual(new Date('2026-12-31T13:50:05.000Z'));
   });
 
   it('rejects invalid or unreadable timestamps', () => {
-    expect(parseCameraTimestamp('')).toBeNull();
-    expect(parseCameraTimestamp('31/02/2026 11:57:02')).toBeNull();
-    expect(parseCameraTimeOnlyTimestamp('25:80:00')).toBeNull();
-    expect(parseCameraTimeOnlyTimestamp('17:30:12:34')).toBeNull();
+    expect(parseMadridTimestamp('')).toBeNull();
+    expect(parseMadridTimestamp('31/02/2026 11:57:02')).toBeNull();
+    expect(parseCameraTimeOnlyTimestamp('25:80:00', 'Europe/Madrid')).toBeNull();
+    expect(parseCameraTimeOnlyTimestamp('17:30:12:34', 'Europe/Madrid')).toBeNull();
   });
 
   it('recognizes configured image-unavailable placeholder text from OCR', () => {
@@ -151,14 +155,14 @@ describe('camera timestamps', () => {
   it('accepts a timestamp younger than an hour, but not one exactly an hour old', () => {
     const now = new Date('2026-12-31T11:00:00.000Z');
 
-    expect(isCameraTimestampRecent(new Date('2026-12-31T10:00:01.000Z'), now)).toBe(true);
-    expect(isCameraTimestampRecent(new Date('2026-12-31T10:00:00.000Z'), now)).toBe(false);
+    expect(isCameraTimestampRecent(new Date('2026-12-31T10:00:01.000Z'), now, cameraFreshness)).toBe(true);
+    expect(isCameraTimestampRecent(new Date('2026-12-31T10:00:00.000Z'), now, cameraFreshness)).toBe(false);
   });
 
   it('rejects timestamps more than five minutes in the future', () => {
     const now = new Date('2026-12-31T11:00:00.000Z');
 
-    expect(isCameraTimestampRecent(new Date('2026-12-31T11:05:01.000Z'), now)).toBe(false);
+    expect(isCameraTimestampRecent(new Date('2026-12-31T11:05:01.000Z'), now, cameraFreshness)).toBe(false);
   });
 
   it('uses Last-Modified to calculate age for cameras without a printed timestamp', async () => {

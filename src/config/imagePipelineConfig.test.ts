@@ -3,14 +3,13 @@ import {
   dynamicImageResources,
   getImageResourceConfig,
   getImageResourceUrl,
-  imagePipelineDefaults,
   imageProviders,
   imageResources,
   resolveImagePipelineConfig,
   validateImagePipelineConfig,
   validateImageResourceReferences,
+  default as places,
 } from './imagePipelineConfig';
-import places from './placesConfig';
 
 describe('image pipeline configuration', () => {
   it('validates the configured provider and resource catalog', () => {
@@ -72,6 +71,7 @@ describe('image pipeline configuration', () => {
       {'missing.provider': {
         url: 'https://images.example/camera.jpg',
         providerId: 'missing',
+        ocrProfileId: null,
       }},
       [],
     )).toThrow('Unknown image provider');
@@ -79,28 +79,33 @@ describe('image pipeline configuration', () => {
     expect(() => validateImagePipelineConfig(
       imageProviders,
       {
-        first: {url: 'https://images.example/camera.jpg', providerId: 'dgt'},
-        second: {url: 'https://images.example/camera.jpg', providerId: 'dgt'},
+        first: {url: 'https://images.example/camera.jpg', providerId: 'dgt', ocrProfileId: 'camera'},
+        second: {url: 'https://images.example/camera.jpg', providerId: 'dgt', ocrProfileId: 'camera'},
       },
       [],
     )).toThrow('Duplicate canonical image URL');
   });
 
-  it('rejects invalid URLs and missing timestamp profiles', () => {
+  it('rejects invalid URLs and missing provider OCR profiles', () => {
     expect(() => validateImagePipelineConfig(
       imageProviders,
       {'insecure.resource': {
         url: 'http://images.example/camera.jpg',
         providerId: 'dgt',
+        ocrProfileId: 'camera',
       }},
       [],
     )).toThrow('Invalid canonical image URL');
 
     expect(() => validateImagePipelineConfig(
-      {...imageProviders, invalid: {extractor: 'ocr', timestampProfile: 'unknown'}},
-      {},
+      imageProviders,
+      {'invalid.profile': {
+        url: 'https://images.example/camera.jpg',
+        providerId: 'dgt',
+        ocrProfileId: 'unknown',
+      }},
       [],
-    )).toThrow('Unknown timestamp profile');
+    )).toThrow('Unknown OCR profile');
   });
 
   it('rejects non-finite limits and stateful dynamic path patterns', () => {
@@ -121,15 +126,46 @@ describe('image pipeline configuration', () => {
         origin: 'https://images.example',
         pathname: /^\/camera\.jpg$/g,
         providerId: 'dgt',
+        ocrProfileId: 'camera',
       }],
     )).toThrow('Invalid origin for dynamic image resource');
+  });
+
+  it('rejects providers with missing mandatory settings instead of applying defaults', () => {
+    const missingImageLimit = {
+      ...imageProviders,
+      dgt: {...imageProviders.dgt, maxImageBytes: undefined as unknown as number},
+    };
+    expect(() => validateImagePipelineConfig(missingImageLimit, {}, []))
+      .toThrow('Invalid maximum image size for image provider: dgt');
+
+    const missingTimeZone = {
+      ...imageProviders,
+      dgt: {
+        ...imageProviders.dgt,
+        ocr: {
+          ...imageProviders.dgt.ocr,
+          profiles: {
+            camera: {
+              ...imageProviders.dgt.ocr.profiles.camera,
+              timeZone: undefined as unknown as string,
+            },
+          },
+        },
+      },
+    };
+    expect(() => validateImagePipelineConfig(missingTimeZone, {}, []))
+      .toThrow('Invalid OCR configuration for image provider: dgt');
   });
 
   it('rejects invalid freshness grace and warning limits', () => {
     expect(() => validateImagePipelineConfig(
       {
         ...imageProviders,
-        dgt: {...imageProviders.dgt, freshness: {refreshGraceMinutes: -1}},
+        dgt: {...imageProviders.dgt, freshness: {
+          ...imageProviders.dgt.freshness,
+          refreshGraceMinutes: -1,
+        }},
       },
       {},
       [],
@@ -138,22 +174,25 @@ describe('image pipeline configuration', () => {
     expect(() => validateImagePipelineConfig(
       {
         ...imageProviders,
-        dgt: {...imageProviders.dgt, freshness: {refreshIntervalMinutes: 0}},
+        dgt: {...imageProviders.dgt, freshness: {
+          ...imageProviders.dgt.freshness,
+          refreshIntervalMinutes: 0,
+        }},
       },
       {},
       [],
     )).toThrow('Invalid timestamp freshness policy for image provider: dgt');
   });
 
-  it('resolves provider defaults with resource-specific overrides', () => {
+  it('resolves provider settings and the resource-selected OCR profile', () => {
     expect(resolveImagePipelineConfig(
       new URL('https://meteocercedilla.com/estacion/heatchillcomp.png'),
     )).toMatchObject({
       providerId: 'meteocercedilla',
       extractor: 'ocr',
-      timestampProfile: 'meteocercedilla_weather_bottom',
-      requestTimeoutMs: imagePipelineDefaults.requestTimeoutMs,
-      maxImageBytes: imagePipelineDefaults.maxImageBytes,
+      ocr: {profileId: 'weather', profile: {timeZone: 'Europe/Madrid'}},
+      requestTimeoutMs: 9000,
+      maxImageBytes: 10 * 1024 * 1024,
       contentTypeFallback: 'image/jpeg',
       proxy: true,
       headers: {'Referer': 'https://meteocercedilla.com/'},
@@ -162,7 +201,7 @@ describe('image pipeline configuration', () => {
       new URL('https://valdesqui.es/~cam/parkingnew.jpg'),
     )).toMatchObject({
       extractor: 'ocr',
-      timestampProfile: 'valdesqui_top_timestamp',
+      ocr: {profileId: 'camera'},
       unavailableImageHashes: ['269cbb82a50db6f39e013f09dca3a9396499e57b18f3a9e9899d9882409a4f60'],
     });
     expect(resolveImagePipelineConfig(
@@ -191,7 +230,7 @@ describe('image pipeline configuration', () => {
     )).toThrow('Invalid unavailable image hash for image provider: dgt');
   });
 
-  it('resolves resource-specific timestamp and content type policies', () => {
+  it('resolves all OCR behavior from the selected provider profile', () => {
     const url = 'https://images.example/weather.png';
     const providers = {
       ...imageProviders,
@@ -199,11 +238,14 @@ describe('image pipeline configuration', () => {
         ...imageProviders.meteosierra,
         freshness: {
           maxAgeMs: 2 * 60 * 1000,
+          maxFutureSkewMs: imageProviders.meteosierra.freshness.maxFutureSkewMs,
+          veryOldThresholdMs: imageProviders.meteosierra.freshness.veryOldThresholdMs,
           refreshIntervalMinutes: 15,
           providerDelayMinutes: 10,
           refreshGraceMinutes: 15,
           warningUntilMinutes: 180,
         },
+        contentTypeFallback: null,
       },
     };
     const settings = resolveImagePipelineConfig(
@@ -214,16 +256,15 @@ describe('image pipeline configuration', () => {
         'test.weather': {
           url,
           providerId: 'meteosierra',
-          timestampProfile: 'meteosierra_weather_bottom',
-          timeZone: 'America/New_York',
-          contentTypeFallback: null,
+          ocrProfileId: 'weather',
+          headers: {Referer: 'https://images.example/weather/'},
         },
       },
       [],
     );
 
     expect(settings).toMatchObject({
-      timeZone: 'America/New_York',
+      ocr: {profileId: 'weather', profile: {timeZone: 'UTC'}},
       freshness: {
         maxAgeMs: 2 * 60 * 1000,
         refreshIntervalMinutes: 15,
@@ -232,6 +273,7 @@ describe('image pipeline configuration', () => {
         warningUntilMinutes: 180,
       },
       contentTypeFallback: null,
+      headers: {Referer: 'https://images.example/weather/'},
     });
   });
 
@@ -270,7 +312,7 @@ describe('image pipeline configuration', () => {
     const additionalResource = {
       url: 'https://images.example/new-weather-banner.png',
       providerId: 'meteosierra',
-      timestampProfile: 'meteosierra_weather_bottom',
+      ocrProfileId: 'weather',
     } as const;
 
     expect(resolveImagePipelineConfig(
@@ -281,7 +323,7 @@ describe('image pipeline configuration', () => {
     )).toMatchObject({
       providerId: 'meteosierra',
       extractor: 'ocr',
-      timestampProfile: 'meteosierra_weather_bottom',
+      ocr: {profileId: 'weather'},
     });
   });
 });

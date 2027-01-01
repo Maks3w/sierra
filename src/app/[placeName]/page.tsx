@@ -1,6 +1,6 @@
 import PlaceWebcams, {PlaceWebcamsFallback} from '@/components/PlaceWebcams';
 import InfonieveWidget from '@/components/InfonieveWidget';
-import places from '@/config/placesConfig';
+import places from '@/config/imagePipelineConfig';
 import AemetWidget from "@/components/AemetWidget";
 import WeatherImageCard, {WeatherImageCardFallback} from '@/components/WeatherImageCard';
 import {notFound} from "next/navigation";
@@ -12,7 +12,7 @@ import AutoRefresh from '@/components/AutoRefresh';
 import {PublicTransportDirection, PublicTransportType} from "@/types/Places";
 import {UnavailableResourcesProvider} from '@/components/UnavailableResources';
 import UnavailableResourcesSummary from '@/components/UnavailableResourcesSummary';
-import {imageTimestampDefaults, resolveImagePipelineConfig} from '@/config/imagePipelineConfig';
+import {resolveImagePipelineConfig} from '@/config/imagePipelineConfig';
 
 export const maxDuration = 30;
 
@@ -47,10 +47,11 @@ export default async function Home({params}: {
   const {infoNieve, socialNetwork, weather: weatherSources, publicTransport} = selectedPlace;
   const imageWeatherSources = weatherSources.filter((weather) => Boolean(weather.imageResourceId));
   const weatherRefreshIntervalMinutes = imageWeatherSources.length > 0
-    ? Math.min(...imageWeatherSources.map(({value}) => (
-      resolveImagePipelineConfig(new URL(value))?.freshness.refreshIntervalMinutes
-      ?? imageTimestampDefaults.freshness.refreshIntervalMinutes
-    )))
+    ? Math.min(...imageWeatherSources.map(({value}) => {
+      const pipelineConfig = resolveImagePipelineConfig(new URL(value));
+      if (!pipelineConfig) throw new Error(`Unknown image configuration: ${value}`);
+      return pipelineConfig.freshness.refreshIntervalMinutes;
+    }))
     : null;
 
   const pageContent = (

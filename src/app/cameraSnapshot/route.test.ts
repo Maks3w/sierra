@@ -9,7 +9,6 @@ const {getCameraSnapshotMock, getCameraTimestampInfoForImageMock} = vi.hoisted((
 vi.mock('@/lib/webcams/cameraTimestamp', () => ({
   getCameraSnapshot: getCameraSnapshotMock,
   getCameraTimestampInfoForImage: getCameraTimestampInfoForImageMock,
-  MAX_CAMERA_IMAGE_BYTES: 10 * 1024 * 1024,
 }));
 
 const snapshot = {
@@ -54,7 +53,7 @@ describe('/cameraSnapshot', () => {
     expect(response.headers.get('x-camera-last-modified')).toBe(snapshot.lastModified);
     expect(Buffer.from(await response.arrayBuffer())).toEqual(snapshot.image);
     expect(getCameraTimestampInfoForImageMock).not.toHaveBeenCalled();
-    expect(getCameraSnapshotMock).toHaveBeenCalledWith(cameraUrl, undefined);
+    expect(getCameraSnapshotMock).toHaveBeenCalledWith(cameraUrl, {});
   });
 
   it('rebuilds dynamic camera URLs from configured origins and validated paths', async () => {

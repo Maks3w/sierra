@@ -12,7 +12,7 @@ vi.mock('@/lib/webcams/cameraTimestamp', () => ({
     hideAfterMinutes: 60,
     captureSource: 'ocr',
     ocrTime: null,
-    outOfService: url.includes('offline'),
+    outOfService: url.endsWith('/1018.jpg'),
   })),
 }));
 
@@ -20,11 +20,18 @@ vi.mock('@/components/WebcamImage', () => ({
   default: ({webcam}: {webcam: Webcam}) => <div role="img" aria-label={webcam.name}/>,
 }));
 
+const cameraIds: Record<string, string> = {
+  first: '1016',
+  down: '1017',
+  offline: '1018',
+  last: '1019',
+};
+
 const webcam = (name: string, file: string): Webcam => ({
   name,
   providerName: 'DGT',
   providerImage: name,
-  url: `https://example.test/${file}.jpg`,
+  url: `https://etraffic.dgt.es/camarasEtraffic/${cameraIds[file]}.jpg`,
 });
 
 const place: Place = {

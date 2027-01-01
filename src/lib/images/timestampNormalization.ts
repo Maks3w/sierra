@@ -1,5 +1,3 @@
-import {imageTimestampDefaults} from '@/config/imagePipelineConfig';
-
 interface LocalDateParts {
   year: number;
   month: number;
@@ -129,7 +127,7 @@ const hasAmbiguousTrailingDigits = (
 
 export const parseCameraTimestamp = (
   text: string,
-  timeZone: string = imageTimestampDefaults.timeZone,
+  timeZone: string,
 ): Date | null => {
   const isoMatch = text.match(ISO_TIMESTAMP);
   if (isoMatch) {
@@ -186,7 +184,7 @@ export const parseCameraTimestamp = (
 
 export const parseCameraTimeOnlyTimestamp = (
   text: string,
-  timeZone: string = imageTimestampDefaults.timeZone,
+  timeZone: string,
   now = new Date(),
 ): Date | null => {
   const match = text.match(CAMERA_TIME_ONLY_PATTERN);

@@ -5,7 +5,7 @@ import {useCallback, useEffect, useMemo, useState, type ReactNode} from 'react';
 import WebcamImage from './WebcamImage';
 import ImageFreshness from './ImageFreshness';
 import CardTitle from './CardTitle';
-import {imageTimestampDefaults, resolveImagePipelineConfig} from '@/config/imagePipelineConfig';
+import {resolveImagePipelineConfig} from '@/config/imagePipelineConfig';
 import type {CameraFreshness, CameraTimestampInfo} from '@/lib/webcams/cameraTimestamp';
 import {Webcam, type CameraRefreshAttempt} from '@/types/Places';
 import {useUnavailableResource} from '@/components/UnavailableResources';
@@ -106,8 +106,11 @@ const WebcamCard = ({
       setUnavailableReason(reason ?? 'La imagen de la cámara no está disponible.');
     }
   }, [isOutOfService]);
-  const freshness = useMemo(() => resolveImagePipelineConfig(new URL(webcam.url))?.freshness
-    ?? imageTimestampDefaults.freshness, [webcam.url]);
+  const freshness = useMemo(() => {
+    const pipelineConfig = resolveImagePipelineConfig(new URL(webcam.url));
+    if (!pipelineConfig) throw new Error(`Unknown image configuration: ${webcam.url}`);
+    return pipelineConfig.freshness;
+  }, [webcam.url]);
   const snapshotFreshness: CameraFreshness = useMemo(() => ({
     ageMinutes: snapshotAgeMinutes,
     capturedAt: snapshot?.timestamp ?? null,

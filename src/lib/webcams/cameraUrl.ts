@@ -1,8 +1,8 @@
-import places from '@/config/placesConfig';
 import {
   dynamicImageResources,
   getImageResourceConfig,
   imageResources,
+  default as places,
   resolveImagePipelineConfig,
 } from '@/config/imagePipelineConfig';
 

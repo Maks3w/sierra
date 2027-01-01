@@ -1,15 +1,9 @@
 import {createHash} from 'node:crypto';
-import {
-  imageOcrDefaults,
-  imageTimestampDefaults,
-  imageTimestampProfiles,
-  resolveImagePipelineConfig,
-} from '@/config/imagePipelineConfig';
+import {resolveImagePipelineConfig} from '@/config/imagePipelineConfig';
 import {assessImageTimestampRecognition, isCameraTimestampRecent} from '@/lib/images/timestampAssessment';
 import {extractLastModifiedTimestamp} from '@/lib/images/lastModifiedTimestampExtractor';
 import {extractOcrTimestamp} from '@/lib/images/ocrTimestampExtractor';
 import {
-  MAX_IMAGE_BYTES,
   retrieveImage,
   type RetrievedImage,
 } from '@/lib/images/safeImageRetrieval';
@@ -39,20 +33,12 @@ const timestampCache = new Map<string, {
   recognition: Promise<TimestampRecognition | null>;
 }>();
 
-const getTimestampProfile = (url: URL) => {
-  const profileId = resolveImagePipelineConfig(url)?.timestampProfile;
-  return profileId
-    ? imageTimestampProfiles[profileId as keyof typeof imageTimestampProfiles]
-    : undefined;
+export const supportsCameraTimestamp = (url: URL): boolean => {
+  const config = resolveImagePipelineConfig(url);
+  return config?.extractor === 'ocr' && config.ocr !== null;
 };
 
-export const supportsCameraTimestamp = (url: URL): boolean => (
-  resolveImagePipelineConfig(url)?.extractor === 'ocr' && getTimestampProfile(url) !== undefined
-);
-
 export type CameraSnapshot = RetrievedImage;
-
-export const MAX_CAMERA_IMAGE_BYTES = MAX_IMAGE_BYTES;
 
 const attachLastModified = (
   timestampInfo: CameraTimestampInfo | null,
@@ -109,7 +95,8 @@ export const getCameraTimestampInfoForImage = (
       lastModifiedHeader,
     ));
   }
-  if (!supportsCameraTimestamp(parsedUrl)) {
+  const ocrConfig = pipelineConfig.ocr;
+  if (!ocrConfig || !supportsCameraTimestamp(parsedUrl)) {
     return Promise.resolve(attachLastModified(null, lastModifiedHeader));
   }
 
@@ -128,7 +115,7 @@ export const getCameraTimestampInfoForImage = (
         ? assessImageTimestampRecognition(
           recognition,
           now,
-          pipelineConfig.timeZone,
+          ocrConfig.profile.timeZone,
           pipelineConfig.freshness,
         )
         : null,
@@ -136,7 +123,7 @@ export const getCameraTimestampInfoForImage = (
     ));
   }
 
-  const recognition = extractOcrTimestamp(url, image, now).then((result) => {
+  const recognition = extractOcrTimestamp(url, image, now, ocrConfig).then((result) => {
     if (result === null && timestampCache.get(cacheKey)?.recognition === recognition) {
       timestampCache.delete(cacheKey);
     }
@@ -144,7 +131,7 @@ export const getCameraTimestampInfoForImage = (
   });
   if (useCache) {
     timestampCache.set(cacheKey, {
-      expiresAt: now.getTime() + imageOcrDefaults.cacheTtlMs,
+      expiresAt: now.getTime() + ocrConfig.cacheTtlMs,
       recognition,
     });
   }
@@ -153,7 +140,7 @@ export const getCameraTimestampInfoForImage = (
       ? assessImageTimestampRecognition(
         result,
         now,
-        pipelineConfig.timeZone,
+        ocrConfig.profile.timeZone,
         pipelineConfig.freshness,
       )
       : null,
@@ -203,6 +190,8 @@ export const getCameraFreshness = async (
   now = Date.now(),
 ): Promise<CameraFreshness> => {
   const timestampInfo = await getCameraTimestampInfo(url, headers);
+  const pipelineConfig = resolveImagePipelineConfig(new URL(url));
+  if (!pipelineConfig) throw new Error(`Unknown image configuration: ${url}`);
   const capturedAt = timestampInfo?.timestamp ?? null;
   const classification = timestampInfo?.classification ?? 'assessed';
   return {
@@ -211,10 +200,7 @@ export const getCameraFreshness = async (
     ageMinutes: classification === 'uncertain' || capturedAt === null
       ? null
       : Math.max(0, Math.floor((now - capturedAt) / 60_000)),
-    hideAfterMinutes: (
-      resolveImagePipelineConfig(new URL(url))?.freshness.maxAgeMs
-      ?? imageTimestampDefaults.freshness.maxAgeMs
-    ) / 60_000,
+    hideAfterMinutes: pipelineConfig.freshness.maxAgeMs / 60_000,
     captureSource: timestampInfo?.source ?? null,
     classification,
     uncertaintyReason: timestampInfo?.uncertaintyReason ?? null,

@@ -1,7 +1,4 @@
-import {
-  imageTimestampDefaults,
-  type ImageTimestampFreshness,
-} from '@/config/imagePipelineConfig';
+import type {ImageTimestampFreshness} from '@/config/imagePipelineConfig';
 import {getLocalDateParts, getValidLocalTimestamps} from './timestampNormalization';
 import type {
   ImageTimestampInfo,
@@ -13,8 +10,8 @@ import type {
 
 export const isImageTimestampRecent = (
   timestamp: Date,
-  now = new Date(),
-  freshness: ImageTimestampFreshness = imageTimestampDefaults.freshness,
+  now: Date,
+  freshness: ImageTimestampFreshness,
 ): boolean => {
   const age = now.getTime() - timestamp.getTime();
   return age < freshness.maxAgeMs && age >= -freshness.maxFutureSkewMs;
@@ -127,8 +124,8 @@ const getBoundedOcrReading = (reading: string): string => reading.trim().slice(0
 export const assessImageTimestampRecognition = (
   recognition: TimestampRecognition,
   now: Date,
-  timeZone: string = imageTimestampDefaults.timeZone,
-  freshness: ImageTimestampFreshness = imageTimestampDefaults.freshness,
+  timeZone: string,
+  freshness: ImageTimestampFreshness,
 ): ImageTimestampInfo | null => {
   if (recognition.outOfService) {
     return {

@@ -4,7 +4,7 @@ import Image from 'next/image';
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {Webcam, type CameraRefreshAttempt, type CameraRefreshAttemptResult} from "@/types/Places";
 import type {CameraTimestampInfo} from '@/lib/webcams/cameraTimestamp';
-import {imageTimestampDefaults, resolveImagePipelineConfig} from '@/config/imagePipelineConfig';
+import {resolveImagePipelineConfig} from '@/config/imagePipelineConfig';
 import {useRefreshScheduler} from '@/hooks/useRefreshScheduler';
 
 interface WebcamImageProps {
@@ -42,8 +42,9 @@ const WebcamImage = ({webcam, className, onSnapshot, onRefreshAttempt, onNextAtt
   const lastVerifiedTimestampRef = useRef<number | null>(null);
   // Primitives keep the timer stable when a page refresh passes an equal but new webcam object.
   const {url} = webcam;
-  const refreshIntervalMinutes = resolveImagePipelineConfig(new URL(url))?.freshness.refreshIntervalMinutes
-    ?? imageTimestampDefaults.freshness.refreshIntervalMinutes;
+  const pipelineConfig = resolveImagePipelineConfig(new URL(url));
+  if (!pipelineConfig) throw new Error(`Unknown image configuration: ${url}`);
+  const refreshIntervalMinutes = pipelineConfig.freshness.refreshIntervalMinutes;
 
   useEffect(() => {
     onSnapshotRef.current = onSnapshot;

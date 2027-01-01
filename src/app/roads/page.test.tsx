@@ -126,7 +126,7 @@ describe('PmvPage', () => {
     getCamarasMock.mockResolvedValue({
       camaras: [
         {
-          idCamara: 'camera-1',
+          idCamara: '1016',
           carretera: 'M-607',
           pk: 18.5,
           coordX: -3.9,
@@ -134,7 +134,7 @@ describe('PmvPage', () => {
           sentido: '-',
         },
         {
-          idCamara: 'camera-2',
+          idCamara: '1017',
           carretera: 'N-999',
           pk: 1,
           coordX: -3.7,
@@ -142,7 +142,7 @@ describe('PmvPage', () => {
           sentido: '-',
         },
         {
-          idCamara: 'camera-outside',
+          idCamara: '1018',
           carretera: 'M-607',
           pk: 30,
           coordX: -3.9,
@@ -207,7 +207,7 @@ describe('PmvPage', () => {
     expect(screen.queryByText(/M-607 PK 30/)).toBeNull();
     expect(screen.getByTestId('dgt-pmv').textContent).toBe('panel-1');
     expect(screen.getByTestId('webcam').textContent).toContain(
-      'M-607|https://etraffic.dgt.es/camarasEtraffic/camera-1.jpg',
+      'M-607|https://etraffic.dgt.es/camarasEtraffic/1016.jpg',
     );
   });
 
@@ -226,7 +226,7 @@ describe('PmvPage', () => {
   it('summarizes empty panels without hiding cameras behind a freshness check', async () => {
     const position = {coordX: -3.9, coordY: 40.8, sentido: '-'};
     getCamarasMock.mockResolvedValue({
-      camaras: [{idCamara: 'camera-down', carretera: 'M-601', pk: 12.7, ...position}],
+      camaras: [{idCamara: '1019', carretera: 'M-601', pk: 12.7, ...position}],
       urlBase: 'https://etraffic.dgt.es/camarasEtraffic/',
     });
     getPMVsMock.mockResolvedValue([
@@ -262,7 +262,7 @@ describe('PmvPage', () => {
 
   it('shows unavailable road cameras as cards in the shared collapsed section', async () => {
     getCamarasMock.mockResolvedValue({
-      camaras: [{idCamara: 'camera-down', carretera: 'M-601', pk: 12.7, coordX: -3.9, coordY: 40.8, sentido: '-'}],
+      camaras: [{idCamara: '1019', carretera: 'M-601', pk: 12.7, coordX: -3.9, coordY: 40.8, sentido: '-'}],
       urlBase: 'https://etraffic.dgt.es/camarasEtraffic/',
     });
 
@@ -289,7 +289,7 @@ describe('PmvPage', () => {
     getFilteredDataMock.mockRejectedValue(new Error('timeout'));
     getPMVDatosMock.mockRejectedValue(new Error('timeout'));
     getCamarasMock.mockResolvedValue({
-      camaras: [{idCamara: 'ok', carretera: 'M-601', pk: 1, coordX: -3.9, coordY: 40.8, sentido: '-'}],
+      camaras: [{idCamara: '1020', carretera: 'M-601', pk: 1, coordX: -3.9, coordY: 40.8, sentido: '-'}],
       urlBase: 'https://etraffic.dgt.es/camarasEtraffic/',
     });
 
