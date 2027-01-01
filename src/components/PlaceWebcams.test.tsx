@@ -1,4 +1,4 @@
-import {fireEvent, render, screen} from '@testing-library/react';
+import {fireEvent, render, screen, within} from '@testing-library/react';
 import {expect, it, vi} from 'vitest';
 import PlaceWebcams, {PlaceWebcamsFallback} from './PlaceWebcams';
 import type {Place, Webcam} from '@/types/Places';
@@ -49,12 +49,14 @@ it('renders configured cameras without waiting for freshness checks', async () =
   expect(screen.getByText('1 cámara no disponible')).toBeTruthy();
   expect(screen.getByRole('heading', {name: 'First'})).toBeTruthy();
   expect(screen.getByRole('heading', {name: 'Offline'})).toBeTruthy();
-  expect(screen.queryByRole('heading', {name: 'Broken'})).toBeNull();
   expect(screen.getByRole('heading', {name: 'First'}).firstElementChild?.textContent).toBe('📹');
   expect(screen.getByRole('link', {name: 'Ampliar cámara Last'}).getAttribute('href'))
     .toBe('/carousel?place=Test Place&index=3');
+  const unavailable = screen.getByText('1 cámara no disponible').closest('details')!;
+  expect(unavailable.open).toBe(false);
   fireEvent.click(screen.getByText('1 cámara no disponible'));
-  expect(screen.getAllByText('Motivo: La cámara está fuera de servicio.')).toHaveLength(1);
+  expect(within(unavailable).getByRole('link', {name: 'Ampliar cámara Broken'})).toBeTruthy();
+  expect(within(unavailable).queryByText(/Motivo:/)).toBeNull();
 });
 
 it('does not show camera cards while availability is being checked', () => {
@@ -62,6 +64,8 @@ it('does not show camera cards while availability is being checked', () => {
 
   expect(screen.queryByRole('img', {name: 'First'})).toBeNull();
   expect(screen.queryByRole('img', {name: 'Offline'})).toBeNull();
-  expect(screen.queryByText('Verificando…')).toBeNull();
   expect(screen.getByText('1 cámara no disponible')).toBeTruthy();
+  expect(screen.getByText('Verificando…')).toBeTruthy();
+  fireEvent.click(screen.getByText('1 cámara no disponible'));
+  expect(screen.getByRole('link', {name: 'Ampliar cámara Broken'})).toBeTruthy();
 });

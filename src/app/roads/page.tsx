@@ -6,6 +6,7 @@ import CardTitle from '@/components/CardTitle';
 import UnavailableItems from '@/components/UnavailableItems';
 import DgtIncidentCard from '@/components/dgt/DgtIncidentCard';
 import RoadLocationMapLink from '@/components/dgt/RoadLocationMapLink';
+import UnavailableResourcesSummary from '@/components/UnavailableResourcesSummary';
 import {getPMVDatos, type TrafficEquipment} from '@/lib/dgt/etrafficApi';
 import {
   getRoadCameras,
@@ -62,7 +63,10 @@ export default async function PmvPage() {
     <>
       <AutoRefresh interval={REFRESH_INTERVAL}/>
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4">
-        <h1 className="text-2xl font-bold">Carreteras</h1>
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-2">
+          <h1 className="text-2xl font-bold">Carreteras</h1>
+          <UnavailableResourcesSummary additionalCount={panels?.empty.length ?? 0}/>
+        </div>
         <p className="text-sm text-gray-300">Consulta realizada a las {formatShortTime(new Date())}</p>
       </div>
       <Section title="Incidencias">
@@ -101,8 +105,12 @@ export default async function PmvPage() {
       <UnavailableItems
         panels={panels?.empty.map(({panel}) => ({
           id: `pmv-${panel.idPMV}`,
-          label: renderLocation('PMV', panel),
-          reason: 'El panel no tiene un mensaje activo.',
+          card: (
+            <div className="bg-gray-800 rounded-lg shadow-md overflow-hidden">
+              <CardTitle category="pmv">{renderLocation('PMV', panel)}</CardTitle>
+              <DgtPmv urlBase={panels?.urlBase ?? ''}/>
+            </div>
+          ),
         }))}
       />
     </>

@@ -6,7 +6,7 @@ export type UnavailableResourceCategory = 'camera' | 'resource';
 
 export interface UnavailableResource {
   id: string;
-  label: ReactNode;
+  card: ReactNode;
   reason: string;
   category: UnavailableResourceCategory;
 }
@@ -24,7 +24,12 @@ export function UnavailableResourcesProvider({children}: {children: ReactNode}) 
     setItemsById((current) => {
       const existing = current.get(id);
       if (!item && !existing) return current;
-      if (item && existing?.reason === item.reason && existing.category === item.category) return current;
+      if (
+        item
+        && existing?.reason === item.reason
+        && existing.category === item.category
+        && existing.card === item.card
+      ) return current;
 
       const next = new Map(current);
       if (item) next.set(id, item);
@@ -49,8 +54,8 @@ export function useUnavailableResource(
   const context = useContext(UnavailableResourcesContext);
   const setItem = context?.setItem;
 
-  const reportUnavailable = useCallback((reason: string | null) => {
-    setItem?.(id, reason ? {id, label, reason, category} : null);
+  const reportUnavailable = useCallback((reason: string | null, card?: ReactNode) => {
+    setItem?.(id, reason ? {id, card: card ?? label, reason, category} : null);
   }, [category, id, label, setItem]);
 
   useEffect(() => () => setItem?.(id, null), [id, setItem]);

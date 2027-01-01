@@ -158,6 +158,25 @@ describe('ImageFreshness', () => {
     expect(screen.getAllByText('No disponible')).toHaveLength(2);
   });
 
+  it('marks a recognized unavailable image with a red label while keeping it visible', () => {
+    render(
+      <ImageFreshness
+        ageMinutes={null}
+        freshUntilMinutes={10}
+        hideAfterMinutes={60}
+        titleCategory="camera"
+        title="Cámara de prueba"
+        outOfService
+      >
+        <div role="img" aria-label="Cámara de prueba"/>
+      </ImageFreshness>,
+    );
+
+    expect(screen.getByRole('img')).toBeTruthy();
+    const unavailableButton = screen.getByRole('button', {name: /No disponible/});
+    expect(unavailableButton.className).toContain('bg-rose-700');
+  });
+
   it('updates capture details without remounting its image or retaining the old age counter', () => {
     vi.useFakeTimers();
     const mounted = vi.fn();

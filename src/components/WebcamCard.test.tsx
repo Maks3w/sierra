@@ -1,4 +1,4 @@
-import {act, fireEvent, render, screen} from '@testing-library/react';
+import {act, fireEvent, render, screen, within} from '@testing-library/react';
 import {describe, expect, it, vi} from 'vitest';
 import WebcamCard from './WebcamCard';
 import UnavailableItems from './UnavailableItems';
@@ -98,25 +98,28 @@ describe('WebcamCard', () => {
     expect(screen.queryByText('31 dic 2026, 16:40:00')).toBeNull();
   });
 
-  it('moves an out-of-service camera out of the card grid and lists its reason', () => {
+  it('moves an out-of-service camera into the collapsed unavailable section as a card', () => {
     const {container} = render(
       <UnavailableResourcesProvider>
         <UnavailableItems/>
         <WebcamCard webcam={webcam} href="/carousel?index=0"/>
       </UnavailableResourcesProvider>,
     );
-    const card = container.querySelector('div.bg-gray-800') as HTMLDivElement;
     fireEvent.click(screen.getByText('Informar fuera de servicio'));
 
-    expect(card.hidden).toBe(true);
     expect(screen.getByText('1 cámara no disponible')).toBeTruthy();
+    const details = screen.getByText('1 cámara no disponible').closest('details')!;
+    expect(details.open).toBe(false);
     fireEvent.click(screen.getByText('1 cámara no disponible'));
-    expect(screen.getByText('Motivo: La imagen indica que la cámara está fuera de servicio.')).toBeTruthy();
+    expect(screen.getByRole('link', {name: 'Ampliar cámara Cámara de prueba'})).toBeTruthy();
+    expect(within(details).queryByText(/Motivo:/)).toBeNull();
 
     act(() => notifyAvailabilityMock(true));
 
+    expect(screen.getByText('1 cámara no disponible')).toBeTruthy();
+    fireEvent.click(screen.getByText('Publicar captura'));
     expect(screen.queryByText('1 cámara no disponible')).toBeNull();
-    expect((container.querySelector('div.bg-gray-800') as HTMLDivElement).hidden).toBe(false);
+    expect(container.querySelector('div.bg-gray-800')).not.toBeNull();
   });
 
   it('keeps an uncertain OCR image visible and does not report it unavailable', () => {
@@ -142,7 +145,7 @@ describe('WebcamCard', () => {
     expect(screen.queryByText(/cámara no disponible/)).toBeNull();
   });
 
-  it('moves a camera download failure to the unavailable resources with its HTTP reason', () => {
+  it('shows the original camera card for a download failure without its reason', () => {
     render(
       <UnavailableResourcesProvider>
         <UnavailableItems/>
@@ -154,7 +157,9 @@ describe('WebcamCard', () => {
 
     expect(screen.getByText('1 cámara no disponible')).toBeTruthy();
     fireEvent.click(screen.getByText('1 cámara no disponible'));
-    expect(screen.getByText('Motivo: El servidor respondió con HTTP 502.')).toBeTruthy();
+    expect(screen.getByRole('link', {name: 'Ampliar cámara Cámara de prueba'})).toBeTruthy();
+    expect(screen.getByRole('button', {name: /No disponible/}).className).toContain('bg-rose-700');
+    expect(screen.queryByText(/Motivo:/)).toBeNull();
   });
 
   it('does not classify a timestamp verification failure as an unavailable camera', () => {

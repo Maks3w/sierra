@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import {useCallback, useState, type ReactNode} from 'react';
+import {useCallback, useEffect, useMemo, useState, type ReactNode} from 'react';
 import WebcamImage from './WebcamImage';
 import ImageFreshness from './ImageFreshness';
 import CardTitle from './CardTitle';
@@ -16,6 +16,7 @@ interface WebcamCardProps {
   title?: ReactNode;
   linkLabel?: string;
   prefetch?: boolean;
+  availabilityMode?: 'dynamic' | 'fixed';
 }
 
 interface WebcamCardFallbackProps {
@@ -49,11 +50,13 @@ const WebcamCard = ({
   title = webcam.name,
   linkLabel = `Ampliar cámara ${webcam.name}`,
   prefetch = false,
+  availabilityMode = 'dynamic',
 }: WebcamCardProps) => {
   const [snapshot, setSnapshot] = useState<CameraTimestampInfo | null>(null);
   const [snapshotAgeMinutes, setSnapshotAgeMinutes] = useState<number | null>(null);
   const [verificationStatus, setVerificationStatus] = useState<'verifying' | 'ready' | 'error'>('verifying');
   const [unavailableReason, setUnavailableReason] = useState<string | null>(null);
+  const [isOutOfService, setIsOutOfService] = useState(false);
   const reportUnavailable = useUnavailableResource(webcam.url, title, 'camera');
   const handleSnapshot = useCallback((info: CameraTimestampInfo | null, pending: boolean) => {
     if (pending) {
@@ -65,12 +68,11 @@ const WebcamCard = ({
 
     setSnapshot(info);
     if (info?.outOfService) {
-      const reason = 'La imagen indica que la cámara está fuera de servicio.';
-      setUnavailableReason(reason);
-      reportUnavailable(reason);
+      setIsOutOfService(true);
+      setUnavailableReason('La imagen indica que la cámara está fuera de servicio.');
     } else if (info) {
+      setIsOutOfService(false);
       setUnavailableReason(null);
-      reportUnavailable(null);
     }
     setSnapshotAgeMinutes(
       info?.classification === 'uncertain' || info?.timestamp == null
@@ -78,18 +80,25 @@ const WebcamCard = ({
         : Math.max(0, Math.floor((Date.now() - info.timestamp) / 60_000)),
     );
     setVerificationStatus(info ? 'ready' : 'error');
-  }, [reportUnavailable]);
+  }, []);
   const handleAvailabilityChange = useCallback((available: boolean, reason?: string) => {
-    const nextReason = available ? null : reason ?? 'La imagen de la cámara no está disponible.';
-    setUnavailableReason(nextReason);
-    reportUnavailable(nextReason);
-    if (available) {
+    if (available && isOutOfService) {
       setSnapshot(null);
       setSnapshotAgeMinutes(null);
       setVerificationStatus('verifying');
+      return;
     }
-  }, [reportUnavailable]);
-  const snapshotFreshness: CameraFreshness = {
+
+    if (available) {
+      setUnavailableReason(null);
+      setSnapshot(null);
+      setSnapshotAgeMinutes(null);
+      setVerificationStatus('verifying');
+    } else {
+      setUnavailableReason(reason ?? 'La imagen de la cámara no está disponible.');
+    }
+  }, [isOutOfService]);
+  const snapshotFreshness: CameraFreshness = useMemo(() => ({
     ageMinutes: snapshotAgeMinutes,
     capturedAt: snapshot?.timestamp ?? null,
     hideAfterMinutes: (
@@ -102,13 +111,13 @@ const WebcamCard = ({
     ocrReading: snapshot?.ocrReading ?? null,
     ocrTime: snapshot?.ocrTime ?? null,
     outOfService: verificationStatus === 'ready' && Boolean(snapshot?.outOfService),
-  };
-  const unavailable = Boolean(unavailableReason) || snapshotFreshness.outOfService;
-
-  return (
-    <div hidden={unavailable} className="bg-gray-800 rounded-lg shadow-md overflow-hidden">
+  }), [snapshot, snapshotAgeMinutes, verificationStatus, webcam.url]);
+  const unavailable = Boolean(unavailableReason) || isOutOfService;
+  const card = useMemo(() => (
+    <div className="bg-gray-800 rounded-lg shadow-md overflow-hidden">
       <ImageFreshness
         {...snapshotFreshness}
+        outOfService={unavailable}
         freshUntilMinutes={webcam.refreshInterval + webcam.delayTime}
         titleCategory="camera"
         title={title}
@@ -118,8 +127,6 @@ const WebcamCard = ({
         refreshInterval={webcam.refreshInterval}
         delayTime={webcam.delayTime}
         verificationStatus={verificationStatus}
-        forceUnavailable={unavailable}
-        hiddenReason={unavailable ? 'La cámara está fuera de servicio.' : undefined}
       >
         <WebcamImage
           webcam={webcam}
@@ -129,7 +136,15 @@ const WebcamCard = ({
         />
       </ImageFreshness>
     </div>
-  );
+  ), [handleAvailabilityChange, handleSnapshot, href, linkLabel, prefetch, snapshotFreshness, title, unavailable, verificationStatus, webcam]);
+
+  useEffect(() => {
+    if (availabilityMode === 'dynamic') {
+      reportUnavailable(unavailable ? unavailableReason ?? 'La imagen de la cámara no está disponible.' : null, card);
+    }
+  }, [availabilityMode, card, reportUnavailable, unavailable, unavailableReason]);
+
+  return availabilityMode === 'dynamic' && unavailable ? null : card;
 };
 
 export default WebcamCard;

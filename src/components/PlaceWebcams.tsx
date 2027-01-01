@@ -8,14 +8,15 @@ interface PlaceWebcamsProps {
 }
 
 export function PlaceWebcamsFallback({place}: PlaceWebcamsProps) {
-  const unavailable = place.webcams.filter(({unavailableReason}) => unavailableReason);
-
   return <UnavailableItems
-    cameras={unavailable.map((webcam) => ({
+    cameras={place.webcams.flatMap((webcam, index) => webcam.unavailableReason ? [{
       id: webcam.name,
-      label: webcam.name,
-      reason: webcam.unavailableReason,
-    }))}
+      card: <WebcamCard
+        webcam={webcam}
+        href={`/carousel?place=${place.name}&index=${index}`}
+        availabilityMode="fixed"
+      />,
+    }] : [])}
   />;
 }
 
@@ -25,11 +26,15 @@ export default function PlaceWebcams({place}: PlaceWebcamsProps) {
     .map((webcam, index) => ({webcam, index}))
     .filter(({webcam}) => !webcam.unavailableReason);
   const unavailable = place.webcams
-    .filter(({unavailableReason}) => unavailableReason)
-    .map((webcam) => ({
+    .map((webcam, index) => ({webcam, index}))
+    .filter(({webcam}) => webcam.unavailableReason)
+    .map(({webcam, index}) => ({
       id: webcam.name,
-      label: webcam.name,
-      reason: webcam.unavailableReason,
+      card: <WebcamCard
+        webcam={webcam}
+        href={`/carousel?place=${place.name}&index=${index}`}
+        availabilityMode="fixed"
+      />,
     }));
 
   return (

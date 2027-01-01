@@ -5,8 +5,7 @@ import {useUnavailableResources} from '@/components/UnavailableResources';
 
 interface UnavailableItem {
   id: string;
-  label: ReactNode;
-  reason?: string;
+  card: ReactNode;
 }
 
 interface UnavailableItemsProps {
@@ -37,14 +36,11 @@ export default function UnavailableItems({panels = [], cameras = [], resources =
   return (
     <details className="mb-8 rounded-lg bg-gray-800 text-sm text-gray-300">
       <summary className="cursor-pointer px-4 py-3">{summary}</summary>
-      <ul className="space-y-2 px-4 pb-4">
-        {items.map(({id, label, reason}) => (
-          <li key={id}>
-            {label}
-            {reason && <p className="mt-1 text-xs text-gray-400">Motivo: {reason}</p>}
-          </li>
+      <div className="grid grid-cols-1 gap-4 px-4 pb-4 md:grid-cols-3 xl:grid-cols-4">
+        {items.map(({id, card}) => (
+          <div key={id}>{card}</div>
         ))}
-      </ul>
+      </div>
     </details>
   );
 }

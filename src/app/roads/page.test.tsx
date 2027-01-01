@@ -249,33 +249,30 @@ describe('PmvPage', () => {
     const summary = screen.getByText('2 paneles sin mensaje');
     const group = summary.closest('details')!;
     expect(group.open).toBe(false);
-    const unavailableItems = within(group).getAllByRole('listitem', {hidden: true});
-    expect(unavailableItems.map((item) => item.querySelector('a')?.textContent))
+    expect(screen.getByText('2 recursos no disponibles')).toBeTruthy();
+    const unavailableItems = within(group).getAllByRole('link', {hidden: true});
+    expect(unavailableItems.map((item) => item.textContent))
       .toEqual(['PMV - M-601 PK 10.8', 'PMV - M-614 PK 1.25']);
-    expect(unavailableItems.map((item) => item.querySelector('p')?.textContent))
-      .toEqual([
-        'Motivo: El panel no tiene un mensaje activo.',
-        'Motivo: El panel no tiene un mensaje activo.',
-      ]);
-    expect(screen.queryByTestId('dgt-pmv')).toBeNull();
+    expect(within(group).getAllByTestId('dgt-pmv')).toHaveLength(2);
+    expect(within(group).queryByText(/Motivo:/)).toBeNull();
     expect(screen.getByTestId('webcam')).toBeTruthy();
   });
 
-  it('adds unavailable road cameras to the shared folded list with their location and reason', async () => {
+  it('shows unavailable road cameras as cards in the shared collapsed section', async () => {
     getCamarasMock.mockResolvedValue({
       camaras: [{idCamara: 'camera-down', carretera: 'M-601', pk: 12.7, coordX: -3.9, coordY: 40.8, sentido: '-'}],
       urlBase: 'https://etraffic.dgt.es/camarasEtraffic/',
     });
 
-    const {container} = render(await PmvPage());
-    const cameraCard = container.querySelector('div.bg-gray-800') as HTMLDivElement;
+    render(await PmvPage());
     fireEvent.click(screen.getByText('Reportar cámara no disponible'));
 
-    expect(cameraCard.hidden).toBe(true);
+    expect(screen.getByText('1 recurso no disponible')).toBeTruthy();
     expect(screen.getByText('1 cámara no disponible')).toBeTruthy();
+    expect(screen.getByText('1 cámara no disponible').closest('details')?.open).toBe(false);
     fireEvent.click(screen.getByText('1 cámara no disponible'));
     expect(screen.getByRole('link', {name: 'Cámara - M-601 PK 12.7'})).toBeTruthy();
-    expect(screen.getByText('Motivo: La fuente devolvió HTTP 503.')).toBeTruthy();
+    expect(screen.queryByText(/Motivo:/)).toBeNull();
   });
 
   it('says when there are no incidents', async () => {

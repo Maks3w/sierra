@@ -1,4 +1,4 @@
-import {act, fireEvent, render, screen} from '@testing-library/react';
+import {act, fireEvent, render, screen, within} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import WebcamCard from './WebcamCard';
 import UnavailableItems from './UnavailableItems';
@@ -29,6 +29,14 @@ const captures: CameraTimestampInfo[] = [
     classification: 'uncertain',
     uncertaintyReason: 'single-component',
     ocrReading: '31/12/2020 17:00:00',
+  },
+  {
+    timestamp: null,
+    source: null,
+    classification: 'assessed',
+    uncertaintyReason: null,
+    ocrReading: null,
+    outOfService: true,
   },
   {
     timestamp: null,
@@ -87,7 +95,7 @@ const flushPromises = async () => {
 };
 
 describe('WebcamCard and WebcamImage integration', () => {
-  it('does not reload when OCR completes and keeps refreshing a hidden camera until it recovers', async () => {
+  it('does not reload when OCR completes and keeps refreshing an unavailable card until it recovers', async () => {
     const {container} = render(
       <UnavailableResourcesProvider>
         <UnavailableItems/>
@@ -138,24 +146,39 @@ describe('WebcamCard and WebcamImage integration', () => {
       fireEvent.load(container.querySelector('img')!);
       await flushPromises();
     });
-    const card = container.querySelector('div.bg-gray-800') as HTMLDivElement;
-    expect(card.hidden).toBe(true);
-    expect(screen.getByText('1 cámara no disponible')).toBeTruthy();
-    expect(container.querySelector('img')).not.toBeNull();
+    const summary = screen.getByText('1 cámara no disponible');
+    const unavailable = summary.closest('details')!;
+    expect(unavailable.open).toBe(false);
+    expect(unavailable.querySelector('div.bg-gray-800')).not.toBeNull();
+    fireEvent.click(summary);
+    expect(within(unavailable).getByRole('link', {name: 'Ampliar cámara Cámara de prueba'})).toBeTruthy();
+    expect(within(unavailable).queryByText(/Motivo:/)).toBeNull();
     expect(vi.mocked(fetch).mock.calls.filter(([, options]) => options?.method !== 'POST')).toHaveLength(3);
 
     await act(async () => {
-      vi.advanceTimersByTime(60_000);
+      vi.advanceTimersByTime(0);
       await flushPromises();
     });
+    expect(container.querySelector('img')).not.toBeNull();
     expect(vi.mocked(fetch).mock.calls.filter(([, options]) => options?.method !== 'POST')).toHaveLength(4);
 
     await act(async () => {
       fireEvent.load(container.querySelector('img')!);
       await flushPromises();
     });
+    expect(screen.getByText('1 cámara no disponible')).toBeTruthy();
 
-    expect(card.hidden).toBe(false);
+    await act(async () => {
+      vi.advanceTimersByTime(60_000);
+      await flushPromises();
+    });
+    expect(vi.mocked(fetch).mock.calls.filter(([, options]) => options?.method !== 'POST')).toHaveLength(5);
+
+    await act(async () => {
+      fireEvent.load(container.querySelector('img')!);
+      await flushPromises();
+    });
+
     expect(screen.queryByText('1 cámara no disponible')).toBeNull();
   });
 });

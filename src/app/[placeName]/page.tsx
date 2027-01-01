@@ -10,6 +10,7 @@ import Section from "@/components/Section";
 import CardTitle from "@/components/CardTitle";
 import {PublicTransportDirection, PublicTransportType} from "@/types/Places";
 import {UnavailableResourcesProvider} from '@/components/UnavailableResources';
+import UnavailableResourcesSummary from '@/components/UnavailableResourcesSummary';
 
 export const maxDuration = 30;
 
@@ -46,7 +47,12 @@ export default async function Home({params}: {
   return (
     <UnavailableResourcesProvider>
     <div>
-      <h1 className="mb-4 text-2xl font-bold">{selectedPlace.name}</h1>
+      <div className="mb-4 flex flex-wrap items-baseline gap-x-3 gap-y-2">
+        <h1 className="text-2xl font-bold">{selectedPlace.name}</h1>
+        <UnavailableResourcesSummary
+          additionalCount={selectedPlace.webcams.filter(({unavailableReason}) => unavailableReason).length}
+        />
+      </div>
       <Suspense fallback={<PlaceWebcamsFallback place={selectedPlace}/>}>
         <PlaceWebcams place={selectedPlace}/>
       </Suspense>

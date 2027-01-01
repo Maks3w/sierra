@@ -9,7 +9,7 @@ import type {
   ImageTimestampUncertaintyReason,
 } from '@/lib/images/timestampTypes';
 
-type FreshnessStatus = 'fresh' | 'delayed' | 'hidden' | 'unknown' | 'uncertain';
+type FreshnessStatus = 'fresh' | 'delayed' | 'hidden' | 'unknown' | 'uncertain' | 'unavailable';
 
 interface ImageFreshnessProps {
   ageMinutes: number | null;
@@ -31,6 +31,7 @@ interface ImageFreshnessProps {
   delayTime?: number | null;
   hiddenReason?: string;
   forceUnavailable?: boolean;
+  outOfService?: boolean;
   initialStatus?: FreshnessStatus;
   verificationStatus?: 'verifying' | 'ready' | 'error';
 }
@@ -95,6 +96,7 @@ function FreshnessTicker({
   delayTime,
   hiddenReason,
   forceUnavailable = false,
+  outOfService = false,
   initialStatus,
   verificationStatus,
 }: ImageFreshnessProps) {
@@ -128,26 +130,30 @@ function FreshnessTicker({
   const elapsedMinutes = displayedAgeMinutes === null ? null : displayedAgeMinutes + minuteTicks;
   const status: FreshnessStatus = forceUnavailable
     ? 'hidden'
-    : verificationStatus === 'verifying'
-      ? 'unknown'
-      : isUncertain
-        ? uncertaintyReason === 'time-only' ? 'unknown' : 'uncertain'
-        : minuteTicks === 0 && initialStatus
-          ? initialStatus
-          : getStatus(elapsedMinutes, freshUntilMinutes, hideAfterMinutes);
+    : outOfService
+      ? 'unavailable'
+      : verificationStatus === 'verifying'
+        ? 'unknown'
+        : isUncertain
+          ? uncertaintyReason === 'time-only' ? 'unknown' : 'uncertain'
+          : minuteTicks === 0 && initialStatus
+            ? initialStatus
+            : getStatus(elapsedMinutes, freshUntilMinutes, hideAfterMinutes);
   const isConflict = isUncertain && uncertaintyReason === 'conflicting-readings';
-  const statusLabel = status === 'fresh'
-    ? 'En plazo'
-    : status === 'delayed'
-      ? 'Antigua'
-      : status === 'uncertain'
-        ? isConflict ? 'Dudosa' : 'Pos. antigua'
-        : status === 'unknown'
-          ? verificationStatus === 'verifying' ? 'Verificando…' : 'Sin verificar'
-          : 'Sin servicio';
+  const statusLabel = status === 'unavailable'
+    ? 'No disponible'
+    : status === 'fresh'
+      ? 'En plazo'
+      : status === 'delayed'
+        ? 'Antigua'
+        : status === 'uncertain'
+          ? isConflict ? 'Dudosa' : 'Pos. antigua'
+          : status === 'unknown'
+            ? verificationStatus === 'verifying' ? 'Verificando…' : 'Sin verificar'
+            : 'Sin servicio';
   const statusColor = status === 'fresh'
     ? 'bg-emerald-700'
-    : status === 'hidden'
+    : status === 'hidden' || status === 'unavailable'
       ? 'bg-rose-700'
       : status === 'unknown'
         ? 'bg-gray-600'

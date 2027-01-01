@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import {useCallback, useState} from 'react';
+import {useCallback, useEffect, useMemo, useState} from 'react';
 import CardTitle from '@/components/CardTitle';
 import ImageFreshness from '@/components/ImageFreshness';
 import {useUnavailableResource} from '@/components/UnavailableResources';
@@ -25,13 +25,11 @@ export default function WeatherImageCardView({weather, placeName, imageUrl, isPr
   );
   const handleLoad = useCallback(() => {
     setUnavailable(false);
-    reportUnavailable(null);
-  }, [reportUnavailable]);
+  }, []);
   const handleError = useCallback(() => {
     setUnavailable(true);
-    reportUnavailable(`El navegador no pudo descargar o interpretar la imagen de ${weather.type}.`);
-  }, [reportUnavailable, weather.type]);
-  const image = (
+  }, []);
+  const image = useMemo(() => (
     <Image
       src={imageUrl}
       alt={weather.type}
@@ -42,10 +40,10 @@ export default function WeatherImageCardView({weather, placeName, imageUrl, isPr
       onError={handleError}
       unoptimized={isProxy}
     />
-  );
+  ), [handleError, handleLoad, imageUrl, isProxy, weather.type]);
 
-  return (
-    <div hidden={unavailable} className="bg-gray-800 rounded-lg shadow-md overflow-hidden">
+  const card = useMemo(() => (
+    <div className="bg-gray-800 rounded-lg shadow-md overflow-hidden">
       {freshness ? (
         <ImageFreshness
           ageMinutes={freshness.ageMinutes}
@@ -88,5 +86,14 @@ export default function WeatherImageCardView({weather, placeName, imageUrl, isPr
         </>
       )}
     </div>
-  );
+  ), [freshness, image, weather.type]);
+
+  useEffect(() => {
+    reportUnavailable(
+      unavailable ? `El navegador no pudo descargar o interpretar la imagen de ${weather.type}.` : null,
+      card,
+    );
+  }, [card, reportUnavailable, unavailable, weather.type]);
+
+  return unavailable ? null : card;
 }

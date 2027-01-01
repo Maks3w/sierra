@@ -143,7 +143,7 @@ it('shows weather imagery with a verification indicator while OCR is pending', (
   expect(screen.getByText('Verificando…')).toBeTruthy();
 });
 
-it('moves a failed weather image to unavailable resources and removes it after recovery', async () => {
+it('shows a failed weather image as a card in the collapsed unavailable section and removes it after recovery', async () => {
   vi.mocked(getWeatherImageFreshness).mockResolvedValue({
     status: 'fresh',
     ageMinutes: 5,
@@ -169,13 +169,14 @@ it('moves a failed weather image to unavailable resources and removes it after r
 
   fireEvent.error(image);
 
-  expect(cardElement.hidden).toBe(true);
+  expect(cardElement.isConnected).toBe(false);
   expect(screen.getByText('1 recurso no disponible')).toBeTruthy();
+  expect(screen.getByText('1 recurso no disponible').closest('details')?.open).toBe(false);
   fireEvent.click(screen.getByText('1 recurso no disponible'));
-  expect(screen.getByText('Motivo: El navegador no pudo descargar o interpretar la imagen de Temperatura.')).toBeTruthy();
+  expect(screen.getByRole('img', {name: 'Temperatura'})).toBeTruthy();
+  expect(screen.queryByText(/Motivo:/)).toBeNull();
 
-  fireEvent.load(image);
+  fireEvent.load(screen.getByRole('img', {name: 'Temperatura'}));
 
-  expect(cardElement.hidden).toBe(false);
   expect(screen.queryByText('1 recurso no disponible')).toBeNull();
 });
