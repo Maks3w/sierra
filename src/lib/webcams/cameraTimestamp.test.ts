@@ -2,7 +2,7 @@ import {afterEach, describe, expect, it, vi} from 'vitest';
 import {
   getCameraFreshness,
   getCameraAgeMinutes,
-  isDgtUnavailablePlaceholderText,
+  isUnavailablePlaceholderText,
   isCameraTimestampRecent,
   parseCameraTimeOnlyTimestamp,
   parseCameraTimestamp,
@@ -122,10 +122,12 @@ describe('camera timestamps', () => {
     expect(parseCameraTimeOnlyTimestamp('17:30:12:34')).toBeNull();
   });
 
-  it('recognizes the DGT image-unavailable placeholder from OCR text', () => {
-    expect(isDgtUnavailablePlaceholderText('IMAGEN\nNODISPONIBLE')).toBe(true);
-    expect(isDgtUnavailablePlaceholderText('Imágen: no disponible')).toBe(true);
-    expect(isDgtUnavailablePlaceholderText('M-601 PK 12.5')).toBe(false);
+  it('recognizes configured image-unavailable placeholder text from OCR', () => {
+    const placeholder = 'imagen no disponible';
+    expect(isUnavailablePlaceholderText('IMAGEN\nNODISPONIBLE', placeholder)).toBe(true);
+    expect(isUnavailablePlaceholderText('Imágen: no disponible', placeholder)).toBe(true);
+    expect(isUnavailablePlaceholderText('M-601 PK 12.5', placeholder)).toBe(false);
+    expect(isUnavailablePlaceholderText('Any text', '')).toBe(false);
   });
 
   it('resolves camera timestamp profiles by provider category', () => {

@@ -1,34 +1,11 @@
-import places from '@/config/placesConfig';
 import {
   getCameraSnapshot,
   getCameraTimestampInfoForImage,
   MAX_CAMERA_IMAGE_BYTES,
 } from '@/lib/webcams/cameraTimestamp';
+import {resolveCameraRequest} from '@/lib/webcams/cameraUrl';
 
 export const revalidate = 0;
-
-const configuredWebcams = places.flatMap(({webcams}) => webcams);
-
-const getAllowedWebcam = (value: string) => {
-  const webcam = configuredWebcams.find(({url}) => url === value);
-  return webcam ? {url: webcam.url, headers: webcam.headers} : null;
-};
-
-const isAllowedRoadCamera = (value: string): boolean => {
-  try {
-    const url = new URL(value);
-    return url.protocol === 'https:' &&
-      url.hostname === 'etraffic.dgt.es' &&
-      !url.port &&
-      !url.username &&
-      !url.password &&
-      !url.search &&
-      !url.hash &&
-      /^\/camarasEtraffic\/\d+\.jpg$/.test(url.pathname);
-  } catch {
-    return false;
-  }
-};
 
 export async function GET(request: Request) {
   const requestedUrl = new URL(request.url).searchParams.get('url');
@@ -36,17 +13,12 @@ export async function GET(request: Request) {
     return Response.json({error: 'URL parameter is required'}, {status: 400});
   }
 
-  const webcam = getAllowedWebcam(requestedUrl);
-  let resolvedUrl: string | null = null;
-  if (webcam) {
-    resolvedUrl = webcam.url;
-  } else if (isAllowedRoadCamera(requestedUrl)) {
-    resolvedUrl = new URL(requestedUrl).toString();
-  } else {
+  const cameraRequest = resolveCameraRequest(requestedUrl);
+  if (!cameraRequest) {
     return Response.json({error: 'URL not allowed'}, {status: 403});
   }
 
-  const snapshot = await getCameraSnapshot(resolvedUrl, webcam?.headers);
+  const snapshot = await getCameraSnapshot(cameraRequest.url, cameraRequest.headers);
   if (!snapshot) {
     return Response.json({error: 'Unable to load camera snapshot'}, {status: 502});
   }
@@ -91,7 +63,8 @@ export async function POST(request: Request) {
     return Response.json({error: 'URL parameter is required'}, {status: 400});
   }
 
-  if (!getAllowedWebcam(requestedUrl) && !isAllowedRoadCamera(requestedUrl)) {
+  const cameraRequest = resolveCameraRequest(requestedUrl);
+  if (!cameraRequest) {
     return Response.json({error: 'URL not allowed'}, {status: 403});
   }
 
@@ -109,7 +82,7 @@ export async function POST(request: Request) {
   }
 
   const timestampInfo = await getCameraTimestampInfoForImage(
-    requestedUrl,
+    cameraRequest.url,
     image,
     request.headers.get('x-camera-last-modified'),
   );

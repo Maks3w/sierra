@@ -1,10 +1,11 @@
 import {createHash} from 'node:crypto';
 import {dirname, join} from 'node:path';
 import englishLanguageData from '@tesseract.js-data/eng';
-import places from '@/config/placesConfig';
-import {webcamConfig} from '@/config/webcamConfig';
 import sharp from 'sharp';
 import {createWorker, PSM} from 'tesseract.js';
+import places from '@/config/placesConfig';
+import {webcamConfig} from '@/config/webcamConfig';
+import {getDynamicCameraUrlPattern} from './cameraUrl';
 
 interface CropRegion {
   left: number;
@@ -358,13 +359,14 @@ export const parseCameraTimeOnlyTimestamp = (
   ), null);
 };
 
-export const isDgtUnavailablePlaceholderText = (text: string): boolean => (
-  text.normalize('NFD')
+export const isUnavailablePlaceholderText = (text: string, phrase: string): boolean => {
+  const normalize = (value: string) => value.normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
-    .replace(/[^a-z]/g, '')
-    .includes('imagennodisponible')
-);
+    .replace(/[^a-z]/g, '');
+  const normalizedPhrase = normalize(phrase);
+  return normalizedPhrase.length > 0 && normalize(text).includes(normalizedPhrase);
+};
 
 export const isCameraTimestampRecent = (timestamp: Date, now = new Date()): boolean => {
   const age = now.getTime() - timestamp.getTime();
@@ -551,12 +553,11 @@ const assessTimestampRecognition = (
 const getTimestampProfile = (url: URL) => {
   const urlKey = `${url.hostname}${url.pathname}`;
   const webcam = webcamsByUrl.get(urlKey);
+  const dynamicPattern = getDynamicCameraUrlPattern(url);
   const category = webcam?.timestampCategory
     ?? (webcam && webcamConfig.timestamp.providerCategories[webcam.providerName])
     ?? webcamConfig.timestamp.resourceCategories[urlKey]
-    ?? (url.hostname === 'etraffic.dgt.es' && /^\/camarasEtraffic\/\d+\.jpg$/.test(url.pathname)
-      ? 'dgt_bottom_right'
-      : undefined);
+    ?? dynamicPattern?.timestampCategory;
   return category ? webcamConfig.timestamp.categories[category] : undefined;
 };
 
@@ -570,7 +571,6 @@ const readTimestampFromImage = async (
   now: Date,
 ): Promise<TimestampRecognition | null> => {
   const parsedUrl = new URL(url);
-  const hostname = parsedUrl.hostname;
 
   try {
     const {width, height} = await sharp(imageBuffer).metadata();
@@ -642,7 +642,8 @@ const readTimestampFromImage = async (
     const hasAcceptableTimestamp = () => completeCandidates.some((candidate) => (
       candidate.timestamp <= now.getTime() + webcamConfig.freshness.maxFutureSkewMs
     ));
-    if (!hasAcceptableTimestamp() && hostname === 'etraffic.dgt.es') {
+    const dynamicPattern = getDynamicCameraUrlPattern(parsedUrl);
+    if (!hasAcceptableTimestamp() && dynamicPattern?.fullFrameOcrFallback) {
       const fullFrame = await sharp(imageBuffer)
         .resize({width: width * 3})
         .grayscale()
@@ -662,14 +663,17 @@ const readTimestampFromImage = async (
         });
       }
 
-      if (!hasAcceptableTimestamp()) {
+      if (!hasAcceptableTimestamp() && dynamicPattern.unavailablePlaceholderText) {
         const placeholderText = await recognizeImage(
           imageBuffer,
           'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz',
           PSM.SPARSE_TEXT,
         );
-        if (isDgtUnavailablePlaceholderText(placeholderText)) {
-          console.warn(`DGT camera is out of service: ${url}`);
+        if (isUnavailablePlaceholderText(
+          placeholderText,
+          dynamicPattern.unavailablePlaceholderText,
+        )) {
+          console.warn(`Camera is out of service: ${url}`);
           return {
             completeCandidates,
             timeOnlyCandidates,

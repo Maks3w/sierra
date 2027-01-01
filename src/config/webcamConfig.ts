@@ -113,7 +113,26 @@ const resourceTimestampCategories: Readonly<Record<string, string>> = {
 
 const lastModifiedHosts: readonly string[] = ['puertonavacerrada.com'];
 
+interface DynamicCameraUrlPattern {
+  origin: string;
+  pathname: RegExp;
+  timestampCategory?: CameraTimestampCategory;
+  fullFrameOcrFallback?: boolean;
+  unavailablePlaceholderText?: string;
+}
+
+const dynamicCameraUrlPatterns = [
+  {
+    origin: 'https://etraffic.dgt.es',
+    pathname: /^\/camarasEtraffic\/\d+\.jpg$/,
+    timestampCategory: 'dgt_bottom_right',
+    fullFrameOcrFallback: true,
+    unavailablePlaceholderText: 'imagen no disponible',
+  },
+] satisfies readonly DynamicCameraUrlPattern[];
+
 export const webcamConfig = {
+  dynamicCameraUrlPatterns,
   freshness: {
     maxAgeMs: 60 * 60 * 1000,
     maxFutureSkewMs: 5 * 60 * 1000,
